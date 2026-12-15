@@ -208,6 +208,34 @@ The build is self-contained: Windows App SDK and LibVLC ship next to the EXE.
 
 Artifacts land in `dist\`.
 
+### Build from source (Linux)
+
+You need:
+
+- Linux (tested on Bazzite/Fedora with KDE Plasma; any modern distro should work)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- system `libvlc` at runtime (Fedora/Bazzite: `vlc-libs`, already present on Bazzite; Debian/Ubuntu: `libvlc5`)
+- `yt-dlp` — bundled by `linux/build.sh`, or put one on `PATH` / in `~/.local/share/YomuPlayer/yt-dlp/`
+
+```bash
+git clone https://github.com/kabouls/YOMU-Player.git
+cd YOMU-Player
+git checkout linux-port
+
+dotnet build YomuPlayer.Linux.sln -c Release
+dotnet src/YomuPlayer.Avalonia/bin/Release/net8.0/YomuPlayer.dll
+```
+
+Portable tarball (self-contained, with yt-dlp bundled):
+
+```bash
+sh linux/build.sh        # -> dist/YOMU-Player-<version>-linux-x64.tar.gz
+```
+
+The tarball's `share/` folder contains the `.desktop` file and icon for launcher integration
+(copy them to `~/.local/share/applications` and `~/.local/share/icons/hicolor/256x256/apps`).
+CI builds this on every push/PR via `.github/workflows/linux.yml`.
+
 For source builds without the bundled OAuth client, see [docs/google-signin.md](docs/google-signin.md). Release builds include `google-client.json` so users only need to approve access in the browser.
 
 ## Project layout
@@ -216,11 +244,14 @@ For source builds without the bundled OAuth client, see [docs/google-signin.md](
 src/
   YomuPlayer.Core/        InnerTube, Data API, parsers, playback queue, stream resolution
   YomuPlayer.Audio.Vlc/   LibVLCSharp audio player
-  YomuPlayer.Desktop/     WinUI 3 app: pages, player bar, lite mode, SMTC, updates
+  YomuPlayer.Desktop/     WinUI 3 app (Windows): pages, player bar, lite mode, SMTC, updates
   YomuPlayer.Desktop/Auth OAuth + PKCE + DPAPI token store
+  YomuPlayer.Avalonia/    Avalonia app (Linux): same features, XDG + Secret Service plumbing
+  YomuPlayer.Avalonia/Services  app services, kept in sync with the Desktop copies
   YomuPlayer.Cli/         parser/debug helper
   YomuPlayer.PlayCli/     playback smoke helper
-installer/                Inno Setup script
+installer/                Inno Setup script (Windows)
+linux/                    desktop file + portable tarball build script
 tools/                    build-channel.ps1 and release helpers
 docs/                     setup, update, distribution and privacy notes
 ```
@@ -236,8 +267,8 @@ docs/                     setup, update, distribution and privacy notes
 
 ## Linux (port)
 
-The `linux-port` branch carries an Avalonia port (`src/YomuPlayer.Avalonia`) that reuses
-`YomuPlayer.Core` and the LibVLC wrapper unchanged in behavior:
+YOMU also ships a Linux port (`src/YomuPlayer.Avalonia`, Avalonia UI) that reuses
+`YomuPlayer.Core` and the LibVLC wrapper, with the same service logic as the Windows app:
 
 - **Same features, native Linux plumbing** — XDG data dirs (`~/.local/share/YomuPlayer`),
   OAuth tokens in the Secret Service via `secret-tool` (0600 file fallback), `xdg-open` for the
