@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=YOMU Player
+GenericName=YouTube Music Player
+Comment=A lightweight YouTube Music desktop client
+Exec=YomuPlayer %u
+Icon=io.github.kabouls.YOMUPlayer
+Terminal=false
+Categories=AudioVideo;Player;Network;
+MimeType=x-scheme-handler/yomu;
+StartupWMClass=io.github.kabouls.YOMUPlayer
+Keywords=music;youtube;streaming;player;

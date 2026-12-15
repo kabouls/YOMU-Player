@@ -168,14 +168,19 @@ public sealed class StreamResolver : IStreamResolver
         return await stdout;
     }
 
-    // Preference: the faster-starting "onedir" build installed by tools\install-fast-ytdlp.ps1, then a copy next to
-    // the app, then whatever is on PATH.
+    // Preference: $YOMU_YTDLP, then the per-user copy the app downloaded, then a copy next to the app,
+    // then whatever is on PATH. Windows builds ship yt-dlp.exe; Linux builds ship a plain `yt-dlp` binary.
     private static string LocateYtDlp()
     {
-        var fast = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "YomuPlayer", "yt-dlp", "yt-dlp.exe");
+        var fromEnv = Environment.GetEnvironmentVariable("YOMU_YTDLP");
+        if (!string.IsNullOrWhiteSpace(fromEnv)) return fromEnv;
+
+        var exe = OperatingSystem.IsWindows() ? "yt-dlp.exe" : "yt-dlp";
+        var fast = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "YomuPlayer", "yt-dlp", exe);
         if (File.Exists(fast)) return fast;
-        var local = Path.Combine(AppContext.BaseDirectory, "yt-dlp.exe");
+        var local = Path.Combine(AppContext.BaseDirectory, exe);
         return File.Exists(local) ? local : "yt-dlp";
     }
 

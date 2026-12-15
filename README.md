@@ -234,6 +234,29 @@ docs/                     setup, update, distribution and privacy notes
 - Lite mode frees the page and thumbnails.
 - Stream URLs are prefetched for the next track.
 
+## Linux (port)
+
+The `linux-port` branch carries an Avalonia port (`src/YomuPlayer.Avalonia`) that reuses
+`YomuPlayer.Core` and the LibVLC wrapper unchanged in behavior:
+
+- **Same features, native Linux plumbing** — XDG data dirs (`~/.local/share/YomuPlayer`),
+  OAuth tokens in the Secret Service via `secret-tool` (0600 file fallback), `xdg-open` for the
+  browser, Unix-socket single instance, `yomu://` handled via the `.desktop` file's
+  `x-scheme-handler/yomu` registration, and system `libvlc` (`vlc-libs` on Fedora/Bazzite).
+- **Build & run:**
+  ```sh
+  dotnet build YomuPlayer.Linux.sln        # needs the .NET 8 SDK
+  dotnet src/YomuPlayer.Avalonia/bin/Debug/net8.0/YomuPlayer.dll
+  ```
+- **Portable tarball:** `sh linux/build.sh` publishes a self-contained `linux-x64` build into
+  `dist/YOMU-Player-<version>-linux-x64.tar.gz` with a bundled `yt-dlp` binary and desktop
+  integration files (`share/applications`, `share/icons`). Extract, copy the `.desktop` file and
+  icon into `~/.local/share/…`, and put the app folder on your `PATH` (or symlink the exe).
+- **Known differences from Windows:** no MPRIS yet (media keys work while the window is focused,
+  but KDE's media widget won't see the player), no taskbar thumbnail buttons or global low-level
+  hotkeys (Wayland forbids the latter), and the in-app updater expects a `linux` asset
+  (`.tar.gz`) in the update manifest.
+
 ## Troubleshooting
 
 **No audio / “could not resolve stream”**  

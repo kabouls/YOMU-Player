@@ -1,0 +1,15 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="YomuPlayer.Avalonia.App"
+             RequestedThemeVariant="Dark">
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+    <Application.Resources>
+        <!-- Pitch-black base, matching the WinUI theme dictionaries. -->
+        <SolidColorBrush x:Key="ApplicationPageBackgroundThemeBrush" Color="#000000" />
+        <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="#000000" />
+        <SolidColorBrush x:Key="SolidBackgroundFillColorSecondaryBrush" Color="#070707" />
+        <SolidColorBrush x:Key="SolidBackgroundFillColorTertiaryBrush" Color="#0C0C0C" />
+    </Application.Resources>
+</Application>

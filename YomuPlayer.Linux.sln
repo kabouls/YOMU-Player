@@ -1,0 +1,41 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{6FD1AD50-B350-48BF-AE56-731E9A7FA2DC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YomuPlayer.Core", "src\YomuPlayer.Core\YomuPlayer.Core.csproj", "{AB5BA360-A68E-479D-A61F-220FF44B20F0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YomuPlayer.Audio.Vlc", "src\YomuPlayer.Audio.Vlc\YomuPlayer.Audio.Vlc.csproj", "{6B2C9F25-7DD3-4287-BA77-9EE1B8B76586}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YomuPlayer.Avalonia", "src\YomuPlayer.Avalonia\YomuPlayer.Avalonia.csproj", "{C817FC4D-8322-44B2-8A7E-8584BB77F8F2}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AB5BA360-A68E-479D-A61F-220FF44B20F0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AB5BA360-A68E-479D-A61F-220FF44B20F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AB5BA360-A68E-479D-A61F-220FF44B20F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AB5BA360-A68E-479D-A61F-220FF44B20F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B2C9F25-7DD3-4287-BA77-9EE1B8B76586}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B2C9F25-7DD3-4287-BA77-9EE1B8B76586}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B2C9F25-7DD3-4287-BA77-9EE1B8B76586}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B2C9F25-7DD3-4287-BA77-9EE1B8B76586}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C817FC4D-8322-44B2-8A7E-8584BB77F8F2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C817FC4D-8322-44B2-8A7E-8584BB77F8F2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C817FC4D-8322-44B2-8A7E-8584BB77F8F2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C817FC4D-8322-44B2-8A7E-8584BB77F8F2}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{AB5BA360-A68E-479D-A61F-220FF44B20F0} = {6FD1AD50-B350-48BF-AE56-731E9A7FA2DC}
+		{6B2C9F25-7DD3-4287-BA77-9EE1B8B76586} = {6FD1AD50-B350-48BF-AE56-731E9A7FA2DC}
+		{C817FC4D-8322-44B2-8A7E-8584BB77F8F2} = {6FD1AD50-B350-48BF-AE56-731E9A7FA2DC}
+	EndGlobalSection
+EndGlobal

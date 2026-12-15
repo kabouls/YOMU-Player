@@ -1,0 +1,659 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using YomuPlayer.Core;
+
+namespace YomuPlayer.Avalonia;
+
+// Small control factories shared by every page. Building controls in code (instead of a second
+// XAML dialect) keeps the port light: no template machinery beyond Fluent's own, and the exact
+// same layout recipes as the WinUI templates (cards, list rows, chips, track rows).
+public static class Ui
+{
+    public static readonly IBrush White = Brushes.White;
+    public static readonly IBrush SecondaryTextBrush = Brush(0xFF, 0xA3, 0xA3, 0xA3);
+    public static readonly IBrush AccentBrush = Brush(0xFF, 0xFF, 0x00, 0x33);
+    public static readonly IBrush Transparent = Brushes.Transparent;
+    public static readonly IBrush SurfaceBrush = Brush(0xFF, 0x12, 0x12, 0x12);
+    public static readonly IBrush CardBrush = Brush(0xFF, 0x18, 0x18, 0x18);
+
+    public static IBrush Brush(byte a, byte r, byte g, byte b) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
+
+    public static TextBlock Text(string text, double size = 14, FontWeight weight = FontWeight.Normal,
+        IBrush? color = null, bool trim = true, bool wrap = true)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            FontWeight = weight,
+            Foreground = color ?? White,
+            TextTrimming = trim ? TextTrimming.CharacterEllipsis : TextTrimming.None,
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            MaxLines = wrap ? 0 : 1
+        };
+    }
+
+    public static TextBlock Secondary(string text, double size = 12) =>
+        Text(text, size: size, color: SecondaryTextBrush);
+
+    public static TextBlock Heading(string text, double size = 20) =>
+        Text(text, size: size, weight: FontWeight.SemiBold);
+
+    public static Button Button(string content, Action onClick, bool accent = false, string? tooltip = null)
+    {
+        var button = new Button
+        {
+            Content = content,
+            Padding = new Thickness(14, 7),
+            CornerRadius = new CornerRadius(8),
+            Background = accent ? AccentBrush : Brush(0xFF, 0x2A, 0x2A, 0x2A),
+            Foreground = White,
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        if (tooltip is not null) ToolTip.SetTip(button, tooltip);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    public static Button AccentButton(string content, Action onClick, string? tooltip = null) =>
+        Button(content, onClick, accent: true, tooltip);
+
+    // Icon buttons use plain Unicode symbols (present in every Linux font stack) instead of a
+    // bundled icon font: zero extra assets, zero extra startup cost.
+    public static Button IconButton(string glyph, Action onClick, string? tooltip = null,
+        double size = 44, double fontSize = 17, bool accent = false)
+    {
+        var button = new Button
+        {
+            Content = new TextBlock
+            {
+                Text = glyph,
+                FontSize = fontSize,
+                Foreground = White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            },
+            Width = size,
+            Height = size,
+            MinWidth = 0,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(size / 2),
+            Background = accent ? AccentBrush : Transparent,
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        if (tooltip is not null) ToolTip.SetTip(button, tooltip);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    public static global::Avalonia.Controls.Primitives.ToggleButton IconToggle(string glyph, Action onClick, string? tooltip = null, double size = 44)
+    {
+        var button = new global::Avalonia.Controls.Primitives.ToggleButton
+        {
+            Content = new TextBlock
+            {
+                Text = glyph,
+                FontSize = 16,
+                Foreground = White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            },
+            Width = size,
+            Height = size,
+            MinWidth = 0,
+            Padding = new Thickness(0),
+            Background = Transparent,
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        if (tooltip is not null) ToolTip.SetTip(button, tooltip);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    public static Border Pill(string label, IBrush brush)
+    {
+        return new Border
+        {
+            Background = brush,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6, 2),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = label,
+                FontSize = 10,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = White
+            }
+        };
+    }
+
+    public static Border ExplicitBadge()
+    {
+        return new Border
+        {
+            BorderThickness = new Thickness(1),
+            BorderBrush = Brush(0xFF, 0x8A, 0x8A, 0x8A),
+            CornerRadius = new CornerRadius(2),
+            Padding = new Thickness(3, 0),
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Brush(0x99, 0x00, 0x00, 0x00),
+            Child = new TextBlock { Text = "E", FontSize = 9, Foreground = Brush(0xFF, 0xB8, 0xB8, 0xB8) }
+        };
+    }
+
+    public static Border ArtBox(string? url, double size, double radius, int px = 256)
+    {
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(radius),
+            ClipToBounds = true,
+            Background = CardBrush,
+            Child = new ArtImage(url, px)
+        };
+    }
+
+    public static Control Avatar(string name, string? photoUrl, double size)
+    {
+        var initials = Initials(name);
+        var grid = new Grid { Width = size, Height = size };
+        grid.Children.Add(new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size / 2),
+            Background = Brush(0xFF, 0x33, 0x33, 0x33),
+            ClipToBounds = true,
+            Child = new TextBlock
+            {
+                Text = initials,
+                FontSize = size * 0.38,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
+        if (!string.IsNullOrWhiteSpace(photoUrl))
+        {
+            grid.Children.Add(new Border
+            {
+                Width = size,
+                Height = size,
+                CornerRadius = new CornerRadius(size / 2),
+                ClipToBounds = true,
+                Child = new ArtImage(photoUrl, 128)
+            });
+        }
+        return grid;
+    }
+
+    public static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        return parts.Length == 1
+            ? parts[0][..1].ToUpperInvariant()
+            : (parts[0][..1] + parts[^1][..1]).ToUpperInvariant();
+    }
+
+    // Fire-and-forget async actions report failures the same way the WinUI RelayCommand did.
+    public static void Fire(Func<Task> run)
+    {
+        _ = RunAsync();
+        async Task RunAsync()
+        {
+            try { await run(); }
+            catch (Exception e) { AppServices.ReportError(e.Message); }
+        }
+    }
+
+    public static void Fire(Action run)
+    {
+        try { run(); }
+        catch (Exception e) { AppServices.ReportError(e.Message); }
+    }
+
+    // ---- media cards / rows (mirror Templates.xaml) ----
+
+    public static Control Card(MediaItem item)
+    {
+        var radius = item.Kind == MediaKind.Artist ? 80 : 8;
+        var playOverlay = new Grid { IsVisible = item.IsTrack, Opacity = 0 };
+        playOverlay.Children.Add(new Border
+        {
+            Background = Brush(0x66, 0x00, 0x00, 0x00),
+            CornerRadius = new CornerRadius(radius)
+        });
+        playOverlay.Children.Add(new Border
+        {
+            Width = 44,
+            Height = 44,
+            CornerRadius = new CornerRadius(22),
+            Background = Brush(0xCC, 0x00, 0x00, 0x00),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "▶",
+                FontSize = 18,
+                Foreground = White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
+
+        var artGrid = new Grid { Width = 160, Height = 170 };
+        if (item.Kind == MediaKind.Playlist)
+        {
+            artGrid.Children.Add(new Border
+            {
+                Height = 4, Margin = new Thickness(24, 0, 24, 0), VerticalAlignment = VerticalAlignment.Top,
+                CornerRadius = new CornerRadius(3), Background = Brush(0xFF, 0x2B, 0x2B, 0x2B)
+            });
+            artGrid.Children.Add(new Border
+            {
+                Height = 4, Margin = new Thickness(12, 6, 12, 0), VerticalAlignment = VerticalAlignment.Top,
+                CornerRadius = new CornerRadius(3), Background = Brush(0xFF, 0x45, 0x45, 0x45)
+            });
+        }
+        var art = ArtBox(item.ThumbnailUrl, 160, radius, 256);
+        art.VerticalAlignment = VerticalAlignment.Bottom;
+        artGrid.Children.Add(art);
+        playOverlay.Width = 160;
+        playOverlay.Height = 160;
+        playOverlay.VerticalAlignment = VerticalAlignment.Bottom;
+        artGrid.Children.Add(playOverlay);
+
+        var label = Kinds.Label(item.Kind);
+        if (label.Length > 0)
+        {
+            var pill = Pill(label, Kinds.Brush(item.Kind));
+            pill.Margin = new Thickness(8);
+            pill.VerticalAlignment = VerticalAlignment.Bottom;
+            artGrid.Children.Add(pill);
+        }
+        if (item.Track?.Explicit == true)
+        {
+            var badge = ExplicitBadge();
+            badge.Margin = new Thickness(8);
+            badge.HorizontalAlignment = HorizontalAlignment.Right;
+            badge.VerticalAlignment = VerticalAlignment.Top;
+            artGrid.Children.Add(badge);
+        }
+
+        var stack = new StackPanel { Width = 160, Spacing = 6 };
+        stack.Children.Add(artGrid);
+        var title = Text(item.Title, weight: FontWeight.SemiBold);
+        title.MaxLines = 2;
+        stack.Children.Add(title);
+        var subtitle = Secondary(item.Subtitle);
+        subtitle.MaxLines = 3;
+        stack.Children.Add(subtitle);
+
+        var button = new Button
+        {
+            Content = stack,
+            Padding = new Thickness(8),
+            Background = Transparent,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(10),
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Top
+        };
+        button.ContextMenu = ContextMenus.Build(item);
+        button.Click += (_, _) => Fire(() => AppServices.ActivateAsync(item));
+        button.PointerEntered += (_, _) =>
+        {
+            playOverlay.Opacity = 1;
+            AppServices.Prefetch(item.Track);
+        };
+        button.PointerExited += (_, _) => playOverlay.Opacity = 0;
+        return button;
+    }
+
+    public static Control ListRow(MediaItem item, bool showPill = true)
+    {
+        var radius = item.Kind == MediaKind.Artist ? 24 : 6;
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (showPill)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        }
+        else
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        }
+
+        var artHost = new Grid { Width = 48, Height = 48 };
+        artHost.Children.Add(ArtBox(item.ThumbnailUrl, 48, radius, 96));
+        grid.Children.Add(artHost);
+
+        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1, Margin = new Thickness(12, 0, 0, 0) };
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var title = Text(item.Title);
+        title.MaxLines = 2;
+        titleRow.Children.Add(title);
+        if (item.Track?.Explicit == true) titleRow.Children.Add(ExplicitBadge());
+        titles.Children.Add(titleRow);
+        var subtitle = Secondary(item.Subtitle);
+        subtitle.MaxLines = showPill ? 2 : 1;
+        titles.Children.Add(subtitle);
+        Grid.SetColumn(titles, 1);
+        grid.Children.Add(titles);
+
+        var col = 2;
+        if (showPill)
+        {
+            var label = Kinds.Label(item.Kind);
+            if (label.Length > 0)
+            {
+                var pill = Pill(label, Kinds.Brush(item.Kind));
+                Grid.SetColumn(pill, col);
+                grid.Children.Add(pill);
+            }
+            col++;
+        }
+        var trailing = Secondary(Fmt.Time(item.Track?.Duration));
+        trailing.MinWidth = 40;
+        trailing.TextAlignment = TextAlignment.Right;
+        trailing.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(trailing, col);
+        grid.Children.Add(trailing);
+
+        var button = new Button
+        {
+            Content = grid,
+            Padding = new Thickness(8, 6),
+            Background = Transparent,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        button.ContextMenu = ContextMenus.Build(item);
+        button.Click += (_, _) => Fire(() => AppServices.ActivateAsync(item));
+        button.PointerEntered += (_, _) => AppServices.Prefetch(item.Track);
+        return button;
+    }
+
+    public static Control ChipRow(MediaItem item)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(new Border
+        {
+            Background = Kinds.StripeBrush(item.Color),
+            CornerRadius = new CornerRadius(8, 0, 0, 8)
+        });
+        var title = Text(item.Title);
+        title.Margin = new Thickness(0, 0, 12, 0);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        title.MaxLines = 2;
+        Grid.SetColumn(title, 1);
+        grid.Children.Add(title);
+
+        var button = new Button
+        {
+            Content = grid,
+            Padding = new Thickness(0),
+            MinHeight = 48,
+            CornerRadius = new CornerRadius(8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = Brush(0xFF, 0x1A, 0x1A, 0x1A),
+            BorderThickness = new Thickness(0)
+        };
+        button.ContextMenu = ContextMenus.Build(item);
+        button.Click += (_, _) => Fire(() => AppServices.ActivateAsync(item));
+        return button;
+    }
+
+    public static Control TrackRow(Track track, int index, Func<int, Task> play, bool canEditPlaylist = false)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var number = Secondary((index + 1).ToString());
+        number.TextAlignment = TextAlignment.Right;
+        number.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(number);
+
+        var art = ArtBox(track.ThumbnailUrl, 48, 6, 96);
+        Grid.SetColumn(art, 1);
+        grid.Children.Add(art);
+
+        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var title = Text(track.Title);
+        title.MaxLines = 2;
+        titleRow.Children.Add(title);
+        if (track.Explicit) titleRow.Children.Add(ExplicitBadge());
+        titles.Children.Add(titleRow);
+
+        if (track.Artists.Count > 0)
+        {
+            var links = new WrapPanel { Orientation = Orientation.Horizontal };
+            for (var i = 0; i < track.Artists.Count; i++)
+            {
+                var artist = track.Artists[i];
+                var label = i == track.Artists.Count - 1 ? artist.Name : artist.Name + ",";
+                var link = new Button
+                {
+                    Content = new TextBlock
+                    {
+                        Text = label,
+                        FontSize = 12,
+                        Foreground = SecondaryTextBrush,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    },
+                    Padding = new Thickness(0, 0, 4, 0),
+                    MinHeight = 0,
+                    Background = Transparent,
+                    BorderThickness = new Thickness(0),
+                    Cursor = new Cursor(StandardCursorType.Hand)
+                };
+                link.Click += (_, e) =>
+                {
+                    e.Handled = true;
+                    AppServices.OpenArtist(artist);
+                };
+                links.Children.Add(link);
+            }
+            titles.Children.Add(links);
+        }
+        else
+        {
+            var sub = Secondary(track.ArtistLine);
+            sub.MaxLines = 2;
+            titles.Children.Add(sub);
+        }
+        Grid.SetColumn(titles, 2);
+        grid.Children.Add(titles);
+
+        var album = Secondary(track.Album ?? "");
+        album.VerticalAlignment = VerticalAlignment.Center;
+        album.MaxLines = 2;
+        Grid.SetColumn(album, 3);
+        grid.Children.Add(album);
+
+        var duration = Secondary(Fmt.Time(track.Duration));
+        duration.VerticalAlignment = VerticalAlignment.Center;
+        duration.MinWidth = 44;
+        duration.TextAlignment = TextAlignment.Right;
+        Grid.SetColumn(duration, 4);
+        grid.Children.Add(duration);
+
+        var row = new Border
+        {
+            Child = grid,
+            Padding = new Thickness(8, 6),
+            CornerRadius = new CornerRadius(8),
+            Background = Transparent,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        row.ContextMenu = ContextMenus.Build(ContextMenus.FromTrack(track, canEditPlaylist));
+        row.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(row).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased
+                || e.GetCurrentPoint(row).Properties.IsLeftButtonPressed)
+            {
+                // Artist links handle their own clicks; a press anywhere else starts playback.
+                if (e.Source is Button) return;
+                Fire(() => play(index));
+            }
+        };
+        row.PointerEntered += (_, _) =>
+        {
+            row.Background = Brush(0xFF, 0x1F, 0x1F, 0x1F);
+            AppServices.Prefetch(track);
+        };
+        row.PointerExited += (_, _) => row.Background = Transparent;
+        return row;
+    }
+
+    public static Control QueueRow(Track track, int orderIndex, bool isCurrent, Func<int, Task> play,
+        bool isPlayed = false, Action<ContextMenu>? customizeMenu = null)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var status = new TextBlock
+        {
+            Text = isCurrent ? "▶" : isPlayed ? "✓" : "▶",
+            FontSize = 11,
+            Foreground = White,
+            Opacity = isCurrent ? 1.0 : isPlayed ? 0.55 : 0.85,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        grid.Children.Add(status);
+
+        var art = ArtBox(track.ThumbnailUrl, 40, 5, 96);
+        Grid.SetColumn(art, 1);
+        grid.Children.Add(art);
+
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1, Margin = new Thickness(10, 0, 0, 0) };
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var title = Text(track.Title, size: 13, weight: isCurrent ? FontWeight.SemiBold : FontWeight.Normal);
+        title.MaxLines = 1;
+        titleRow.Children.Add(title);
+        if (track.Explicit) titleRow.Children.Add(ExplicitBadge());
+        texts.Children.Add(titleRow);
+        var sub = Secondary(track.ArtistLine, size: 11);
+        sub.MaxLines = 1;
+        texts.Children.Add(sub);
+        Grid.SetColumn(texts, 2);
+        grid.Children.Add(texts);
+
+        var row = new Border
+        {
+            Child = grid,
+            Padding = new Thickness(6, 4),
+            CornerRadius = new CornerRadius(6),
+            Background = isCurrent ? Brush(0xFF, 0x2A, 0x2A, 0x2A) : Transparent,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        var menu = ContextMenus.Build(ContextMenus.FromTrack(track));
+        if (customizeMenu is not null) customizeMenu(menu);
+        row.ContextMenu = menu;
+        row.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed)
+                Fire(() => play(orderIndex));
+        };
+        return row;
+    }
+
+    public static Control ShelfView(Shelf shelf)
+    {
+        var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 12, 0, 8) };
+        if (!string.IsNullOrWhiteSpace(shelf.Title))
+            panel.Children.Add(Heading(shelf.Title));
+
+        switch (shelf.Style)
+        {
+            case ShelfStyle.Chips:
+            {
+                var wrap = new WrapPanel();
+                foreach (var item in shelf.Items)
+                {
+                    var host = new Border
+                    {
+                        Width = 240,
+                        Margin = new Thickness(0, 0, 8, 8),
+                        Child = ChipRow(item)
+                    };
+                    wrap.Children.Add(host);
+                }
+                panel.Children.Add(wrap);
+                break;
+            }
+            case ShelfStyle.List:
+            {
+                var wrap = new WrapPanel();
+                foreach (var item in shelf.Items)
+                {
+                    var host = new Border
+                    {
+                        Width = 360,
+                        Margin = new Thickness(0, 0, 12, 4),
+                        Child = ListRow(item, showPill: false)
+                    };
+                    wrap.Children.Add(host);
+                }
+                panel.Children.Add(wrap);
+                break;
+            }
+            default: // Cards
+            {
+                var inner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+                foreach (var item in shelf.Items) inner.Children.Add(Card(item));
+                var scroller = new ScrollViewer
+                {
+                    Content = inner,
+                    HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                    VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+                };
+                // A vertical wheel over a shelf scrolls the shelf sideways.
+                scroller.PointerWheelChanged += (_, e) =>
+                {
+                    var delta = e.Delta.Y;
+                    if (Math.Abs(delta) < 0.01) return;
+                    scroller.Offset = new Vector(
+                        Math.Clamp(scroller.Offset.X - delta * 160, 0, Math.Max(0, scroller.ScrollBarMaximum.X)),
+                        scroller.Offset.Y);
+                    e.Handled = true;
+                };
+                panel.Children.Add(scroller);
+                break;
+            }
+        }
+        return panel;
+    }
+}

@@ -1,4 +1,5 @@
 using LibVLCSharp.Shared;
+using System.Runtime.InteropServices;
 using YomuPlayer.Core;
 using VlcCore = LibVLCSharp.Shared.Core;
 
@@ -12,12 +13,96 @@ public sealed class VlcAudioPlayer : IAudioPlayer
 
     public VlcAudioPlayer()
     {
-        VlcCore.Initialize();
+        InitializeNative();
+
         _vlc = new LibVLC("--no-video", "--no-video-title-show", "--no-snapshot-preview", "--no-osd", "--no-stats", "--no-spu", "--network-caching=600");
         _player = new MediaPlayer(_vlc);
         _player.EndReached += (_, _) => Ended?.Invoke();
         _player.EncounteredError += (_, _) => Error?.Invoke("LibVLC could not play the stream");
         _player.TimeChanged += (_, e) => PositionChanged?.Invoke(TimeSpan.FromMilliseconds(e.Time));
+    }
+
+    // Windows builds bundle native libvlc via VideoLAN.LibVLC.Windows. There is no equivalent NuGet
+    // package for Linux: distros ship libvlc.so.5 (e.g. Fedora/Bazzite vlc-libs in /usr/lib64), which
+    // neither LibVLCSharp's path overload (unsupported on Linux) nor .NET's P/Invoke probing finds.
+    // A small DllImportResolver maps "libvlc" onto a bundled copy next to the app when present, else
+    // the system library. Any other library name falls back to default probing (returns IntPtr.Zero).
+    private static bool _nativeInitialized;
+
+    private static void InitializeNative()
+    {
+        if (_nativeInitialized) return;
+        _nativeInitialized = true;
+
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                NativeLibrary.SetDllImportResolver(typeof(VlcCore).Assembly, ResolveLibVlc);
+            }
+            catch (InvalidOperationException)
+            {
+                // A resolver is already registered (e.g. by a host); leave probing to it.
+            }
+        }
+
+        VlcCore.Initialize();
+    }
+
+    private static IntPtr ResolveLibVlc(string libraryName, System.Reflection.Assembly assembly, DllImportSearchPath? searchPath)
+    {
+        if (!libraryName.Contains("vlc", StringComparison.OrdinalIgnoreCase))
+            return IntPtr.Zero;
+
+        foreach (var candidate in LibVlcCandidates())
+        {
+            try
+            {
+                if (NativeLibrary.TryLoad(candidate, out var handle))
+                    return handle;
+            }
+            catch
+            {
+                // try the next candidate
+            }
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private static IEnumerable<string> LibVlcCandidates()
+    {
+        var env = Environment.GetEnvironmentVariable("YOMU_LIBVLC");
+        if (!string.IsNullOrWhiteSpace(env)) yield return env;
+
+        var baseDir = AppContext.BaseDirectory;
+        var rid = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.Arm64 => "linux-arm64",
+            Architecture.Arm => "linux-arm",
+            _ => "linux-x64"
+        };
+
+        string[] dirs =
+        {
+            baseDir,
+            Path.Combine(baseDir, "runtimes", rid, "native"),
+            "/usr/lib64",
+            "/usr/lib/x86_64-linux-gnu",
+            "/usr/lib/aarch64-linux-gnu",
+            "/usr/lib",
+            "/usr/local/lib",
+            "/lib64",
+            "/lib/x86_64-linux-gnu"
+        };
+        string[] files = { "libvlc.so.5", "libvlc.so" };
+
+        foreach (var dir in dirs)
+            foreach (var file in files)
+                yield return Path.Combine(dir, file);
+
+        yield return "libvlc.so.5";
+        yield return "libvlc.so";
     }
 
     public event Action? Ended;

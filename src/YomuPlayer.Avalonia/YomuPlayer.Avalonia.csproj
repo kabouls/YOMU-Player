@@ -1,0 +1,40 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>YomuPlayer.Avalonia</RootNamespace>
+    <AssemblyName>YomuPlayer</AssemblyName>
+    <Product>YOMU Player</Product>
+    <Description>YOMU Player - a lightweight YouTube Music desktop client (Linux)</Description>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version Condition="'$(Version)' == ''">1.3.1</Version>
+    <FileVersion>$(Version)</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <!-- Avalonia + LibVLCSharp rely on reflection; do not trim. -->
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.6" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YomuPlayer.Core\YomuPlayer.Core.csproj" />
+    <ProjectReference Include="..\YomuPlayer.Audio.Vlc\YomuPlayer.Audio.Vlc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\YomuPlayer.Desktop\changelog.json" Link="changelog.json"
+             Condition="Exists('..\YomuPlayer.Desktop\changelog.json')" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\google-client.json" Link="google-client.json"
+             Condition="Exists('..\..\google-client.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
