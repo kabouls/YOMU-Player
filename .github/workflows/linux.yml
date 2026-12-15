@@ -32,4 +32,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: YOMU-Player-linux-x64
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/stable.json
