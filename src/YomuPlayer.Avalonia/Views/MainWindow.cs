@@ -257,6 +257,7 @@ public sealed partial class MainWindow : Window
         _sidebar.Child = sidebarScroll;
         _sidebarStack = new StackPanel { Spacing = 2 };
         sidebarScroll.Content = _sidebarStack;
+        SmoothScroll.Attach(sidebarScroll);
 
         _homeNav = NavButton("home", "Home", () => Navigate(new PageRequest("Home", PageKind.Home, "FEmusic_home"), top: true));
         _exploreNav = NavButton("explore", "Explore", () => Navigate(new PageRequest("Explore", PageKind.Browse, "FEmusic_explore"), top: true));

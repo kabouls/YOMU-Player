@@ -26,6 +26,7 @@ public sealed class ArtistPage : UserControl
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var pageStack = new StackPanel { Margin = new Thickness(28, 8, 28, 24), Spacing = 10 };
         scroll.Content = pageStack;
+        SmoothScroll.Attach(scroll);
 
         var header = new Grid { Margin = new Thickness(0, 8, 0, 8) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

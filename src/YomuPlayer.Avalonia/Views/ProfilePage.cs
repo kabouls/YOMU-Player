@@ -26,6 +26,7 @@ public sealed class ProfilePage : UserControl
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var pageStack = new StackPanel { Margin = new Thickness(28, 8, 28, 24), Spacing = 16 };
         scroll.Content = pageStack;
+        SmoothScroll.Attach(scroll);
         pageStack.Children.Add(Ui.Text("Profile", size: 28, weight: FontWeight.SemiBold));
 
         _signedOutPanel = new StackPanel { Spacing = 10, IsVisible = false };

@@ -30,6 +30,7 @@ public sealed class ShelvesPage : UserControl
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var pageStack = new StackPanel { Margin = new Thickness(28, 8, 28, 24), Spacing = 10 };
         scroll.Content = pageStack;
+        SmoothScroll.Attach(scroll);
 
         _pageTitle = Ui.Text("", size: 28, weight: FontWeight.SemiBold);
         pageStack.Children.Add(_pageTitle);

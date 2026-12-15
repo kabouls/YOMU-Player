@@ -37,6 +37,7 @@ public sealed class HomePage : UserControl
         var pageStack = new StackPanel { Margin = new Thickness(28, 8, 28, 24), Spacing = 8 };
         pageStack.Children.Add(Ui.Text("Home", size: 28, weight: FontWeight.SemiBold));
         scroll.Content = pageStack;
+        SmoothScroll.Attach(scroll);
 
         // For You panel
         _forYouPanel = new StackPanel { Spacing = 4, IsVisible = false };

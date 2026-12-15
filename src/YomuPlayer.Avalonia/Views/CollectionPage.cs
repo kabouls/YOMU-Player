@@ -161,6 +161,7 @@ public sealed class CollectionPage : UserControl
         _emptyText = Ui.Secondary("No songs yet.");
         _emptyText.IsVisible = false;
         _emptyText.Margin = new Thickness(28, 8, 0, 0);
+        SmoothScroll.Attach(scroll);
         listHost.Children.Add(scroll);
         listHost.Children.Add(_emptyText);
         rootGrid.Children.Add(listHost);

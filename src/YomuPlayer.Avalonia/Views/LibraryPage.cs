@@ -40,6 +40,7 @@ public sealed class LibraryPage : UserControl
             HorizontalAlignment = HorizontalAlignment.Left
         };
         scroll.Content = pageStack;
+        SmoothScroll.Attach(scroll);
         pageStack.Children.Add(Ui.Text("Library", size: 28, weight: FontWeight.SemiBold));
 
         // Signed out

@@ -110,6 +110,7 @@ public sealed class PlayerPage : UserControl
         _queuePanel.Children.Add(_queueSourceText);
         var queueScroll = new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, MaxHeight = 900 };
         queueScroll.Content = _queueRowsHost;
+        SmoothScroll.Attach(queueScroll);
         _queuePanel.Children.Add(queueScroll);
         _queueEmpty = Ui.Secondary("Nothing in the queue yet. Play a song to get started.");
         _queueEmpty.IsVisible = false;
@@ -131,6 +132,7 @@ public sealed class PlayerPage : UserControl
             IsVisible = false,
             MaxHeight = 900
         };
+        SmoothScroll.Attach(_lyricsScroller);
         _lyricsPanel.Children.Add(_lyricsScroller);
         _lyricsMessageText = Ui.Secondary("");
         _lyricsSearchButton = Ui.Button("Search Google for lyrics", () => Ui.Fire(LyricsSearchAsync));

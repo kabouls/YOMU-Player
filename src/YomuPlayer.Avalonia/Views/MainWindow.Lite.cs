@@ -174,6 +174,7 @@ public sealed partial class MainWindow
             HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Content = _liteQueueHost
         };
+        SmoothScroll.Attach(queueScroll);
         stack.Children.Add(queueScroll);
 
         return panel;

@@ -585,6 +585,44 @@ public static class Ui
         return row;
     }
 
+    private static Button ShelfArrow(string icon, Action onClick)
+    {
+        var button = new Button
+        {
+            Content = Icons.Create(icon, 22),
+            Width = 40,
+            Height = 40,
+            MinWidth = 0,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(20),
+            Background = Brush(0xB3, 0x00, 0x00, 0x00),
+            BorderBrush = Brush(0x33, 0xFF, 0xFF, 0xFF),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Opacity = 0,
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Transitions = new global::Avalonia.Animation.Transitions
+            {
+                new global::Avalonia.Animation.DoubleTransition
+                {
+                    Property = global::Avalonia.Visual.OpacityProperty,
+                    Duration = TimeSpan.FromMilliseconds(150)
+                }
+            }
+        };
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    private static void ScrollShelfBy(ScrollViewer scroller, int direction)
+    {
+        var page = scroller.Viewport.Width > 0 ? scroller.Viewport.Width * 0.85 : 600;
+        var targetX = Math.Clamp(scroller.Offset.X + direction * page, 0, Math.Max(0, scroller.ScrollBarMaximum.X));
+        SmoothScroll.AnimateTo(scroller, new Vector(targetX, scroller.Offset.Y));
+    }
+
     public static Control ShelfView(Shelf shelf)
     {
         var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 12, 0, 8) };
@@ -645,17 +683,46 @@ public static class Ui
                     HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
                 };
-                // A vertical wheel over a shelf scrolls the shelf sideways.
-                scroller.PointerWheelChanged += (_, e) =>
+                // The wheel over a shelf scrolls the page (this scroller is horizontal-only and
+                // does not consume it); sideways movement is via the hover arrows, like YTM.
+                var shelfGrid = new Grid();
+                shelfGrid.Children.Add(scroller);
+
+                var leftArrow = ShelfArrow("chevron_left", () => ScrollShelfBy(scroller, -1));
+                leftArrow.HorizontalAlignment = HorizontalAlignment.Left;
+                leftArrow.Margin = new Thickness(8, 0, 0, 0);
+                var rightArrow = ShelfArrow("chevron_right", () => ScrollShelfBy(scroller, 1));
+                rightArrow.HorizontalAlignment = HorizontalAlignment.Right;
+                rightArrow.Margin = new Thickness(0, 0, 8, 0);
+                shelfGrid.Children.Add(leftArrow);
+                shelfGrid.Children.Add(rightArrow);
+
+                void UpdateArrows()
                 {
-                    var delta = e.Delta.Y;
-                    if (Math.Abs(delta) < 0.01) return;
-                    scroller.Offset = new Vector(
-                        Math.Clamp(scroller.Offset.X - delta * 160, 0, Math.Max(0, scroller.ScrollBarMaximum.X)),
-                        scroller.Offset.Y);
-                    e.Handled = true;
+                    var overflow = scroller.ScrollBarMaximum.X > 1;
+                    leftArrow.IsVisible = overflow;
+                    rightArrow.IsVisible = overflow;
+                    leftArrow.IsEnabled = scroller.Offset.X > 1;
+                    rightArrow.IsEnabled = scroller.Offset.X < scroller.ScrollBarMaximum.X - 1;
+                }
+
+                scroller.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == ScrollViewer.OffsetProperty) UpdateArrows();
                 };
-                panel.Children.Add(scroller);
+                shelfGrid.PointerEntered += (_, _) =>
+                {
+                    UpdateArrows();
+                    leftArrow.Opacity = 1;
+                    rightArrow.Opacity = 1;
+                };
+                shelfGrid.PointerExited += (_, _) =>
+                {
+                    leftArrow.Opacity = 0;
+                    rightArrow.Opacity = 0;
+                };
+                UpdateArrows();
+                panel.Children.Add(shelfGrid);
                 break;
             }
         }
