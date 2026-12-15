@@ -35,6 +35,14 @@ public static class AppServices
     private static DateTime _likedAt;
     private static readonly TimeSpan LikedTtl = TimeSpan.FromMinutes(15);
 
+    // Membership cache for YouTube Music's LM playlist: the source of truth for "liked" in the
+    // YTM apps, independent of the videos.getRating state. Refreshed lazily, updated in place
+    // when ratings change locally.
+    private static readonly object LikedIdsGate = new();
+    private static HashSet<string>? _likedIds;
+    private static DateTime _likedIdsAt;
+    private static readonly TimeSpan LikedIdsTtl = TimeSpan.FromMinutes(5);
+
     // Per-account thumbs-down feedback. The Data API rating is authoritative, while this local set also filters
     // the anonymous radio/InnerTube results so a disliked song cannot slip back into generated queues.
     private static readonly ConcurrentDictionary<string, (TrackRating Rating, DateTime At)> RatingCache = new();
@@ -133,6 +141,7 @@ public static class AppServices
         lock (RelatedCache) RelatedCache.Clear();
         ClearForYouCache();
         lock (LikedGate) { _likedTask = null; _likedAt = default; }
+        lock (LikedIdsGate) { _likedIds = null; _likedIdsAt = default; }
         RatingCache.Clear();
         Data.ClearAccountCache();
         LibraryPlaylists.Clear();
@@ -366,6 +375,24 @@ public static class AppServices
 
         try
         {
+            var likedIds = await GetLikedIdsAsync(ct);
+            if (likedIds.Contains(track.VideoId))
+            {
+                RatingCache[track.VideoId] = (TrackRating.Like, DateTime.UtcNow);
+                return TrackRating.Like;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            // Membership lookup is best effort; fall through to the rating lookup.
+        }
+
+        try
+        {
             var rating = await Data.GetVideoRatingAsync(await LibraryTokenAsync(), track.VideoId, ct);
             RatingCache[track.VideoId] = (rating, DateTime.UtcNow);
             if (rating == TrackRating.Dislike) RememberDisliked(track.VideoId);
@@ -424,6 +451,22 @@ public static class AppServices
         catch (Exception ex)
         {
             ReportError("Rating stored locally; YouTube sync failed: " + ex.Message);
+        }
+
+        // videos.rate alone only updates the "Liked videos" list, which the YouTube Music apps
+        // do not show. Keep the LM playlist itself in sync (best effort, like the rate above).
+        try
+        {
+            var token = await LibraryTokenAsync();
+            if (rating == TrackRating.Like)
+                await Data.AddToPlaylistAsync(token, "LM", new[] { track.VideoId });
+            else
+                await Data.RemoveFromLikedMusicAsync(token, track.VideoId);
+            UpdateLikedIdsCache(track.VideoId, rating == TrackRating.Like);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Liked Music sync failed: " + ex.Message);
         }
 
         ReportInfo(rating switch
@@ -582,6 +625,8 @@ public static class AppServices
         if (liked)
         {
             await Data.RateVideoAsync(token, track.VideoId, "none");
+            await Data.RemoveFromLikedMusicAsync(token, track.VideoId);
+            UpdateLikedIdsCache(track.VideoId, liked: false);
         }
         else if (track.PlaylistItemId is { } itemId)
         {
@@ -684,6 +729,7 @@ public static class AppServices
         catch
         {
             lock (LikedGate) { _likedTask = null; _likedAt = default; }
+        lock (LikedIdsGate) { _likedIds = null; _likedIdsAt = default; }
             throw;
         }
     }
@@ -697,6 +743,35 @@ public static class AppServices
     public static void ClearLikedCache()
     {
         lock (LikedGate) { _likedTask = null; _likedAt = default; }
+        lock (LikedIdsGate) { _likedIds = null; _likedIdsAt = default; }
+    }
+
+    private static async Task<HashSet<string>> GetLikedIdsAsync(CancellationToken ct)
+    {
+        lock (LikedIdsGate)
+        {
+            if (_likedIds is not null && DateTime.UtcNow - _likedIdsAt < LikedIdsTtl)
+                return _likedIds;
+        }
+
+        var ids = await Data.GetLikedMusicIdsAsync(await LibraryTokenAsync(), ct);
+        lock (LikedIdsGate)
+        {
+            _likedIds = ids;
+            _likedIdsAt = DateTime.UtcNow;
+        }
+        return ids;
+    }
+
+    private static void UpdateLikedIdsCache(string videoId, bool liked)
+    {
+        lock (LikedIdsGate)
+        {
+            if (_likedIds is null) return;
+            if (liked) _likedIds.Add(videoId);
+            else _likedIds.Remove(videoId);
+            _likedIdsAt = DateTime.UtcNow;
+        }
     }
 
     public static async Task<IReadOnlyList<Shelf>> GetForYouShelvesAsync(bool shuffle)

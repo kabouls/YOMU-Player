@@ -73,14 +73,60 @@ public sealed class YouTubeDataApi
         return page.Tracks;
     }
 
+    // "Liked Music" is YouTube Music's own LM playlist, NOT the channel's "Liked videos" (LL)
+    // playlist returned by relatedPlaylists.likes. The two diverge: LM is typically a strict
+    // subset of LL, and only LM shows in the YouTube Music apps, while videos.rate writes to LL.
     public async Task<TrackPage> GetLikedMusicPageAsync(
         string accessToken, string? pageToken = null, int pageSize = 100, CancellationToken ct = default,
-        bool filterChannels = true)
+        bool filterChannels = true) =>
+        await GetPlaylistTracksPageAsync(accessToken, "LM", pageToken, pageSize, ct, filterChannels);
+
+    public async Task<HashSet<string>> GetLikedMusicIdsAsync(string accessToken, CancellationToken ct = default)
     {
-        var channel = await GetMyChannelAsync(accessToken, ct);
-        if (channel?.LikesPlaylistId is not { } likes)
-            return new TrackPage(Array.Empty<Track>(), null);
-        return await GetPlaylistTracksPageAsync(accessToken, likes, pageToken, pageSize, ct, filterChannels);
+        var items = await GetPagesAsync(
+            "playlistItems?part=contentDetails&maxResults=50&playlistId=LM", accessToken, 5000, ct);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            var id = VideoId(item);
+            if (!string.IsNullOrWhiteSpace(id)) ids.Add(id);
+        }
+        return ids;
+    }
+
+    public async Task RemoveFromLikedMusicAsync(string accessToken, string videoId, CancellationToken ct = default)
+    {
+        var itemId = await FindPlaylistItemIdAsync(accessToken, "LM", videoId, ct);
+        if (itemId is not null)
+            await DeletePlaylistItemAsync(accessToken, itemId, ct);
+    }
+
+    private async Task<string?> FindPlaylistItemIdAsync(
+        string accessToken, string playlistId, string videoId, CancellationToken ct)
+    {
+        string? pageToken = null;
+        // Liked Music can run to thousands of tracks; stop after a generous safety bound.
+        for (var page = 0; page < 40; page++)
+        {
+            var path = "playlistItems?part=contentDetails&maxResults=50&playlistId=" +
+                       Uri.EscapeDataString(NormalizePlaylistId(playlistId));
+            if (!string.IsNullOrEmpty(pageToken))
+                path += "&pageToken=" + Uri.EscapeDataString(pageToken);
+
+            var root = await GetAsync(path, accessToken, ct);
+            var items = root["items"]?.AsArray();
+            if (items is null) return null;
+
+            foreach (var item in items)
+            {
+                if (item is not null && string.Equals(VideoId(item), videoId, StringComparison.Ordinal))
+                    return item?["id"]?.GetValue<string>();
+            }
+
+            pageToken = root["nextPageToken"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(pageToken)) return null;
+        }
+        return null;
     }
 
     public async Task<IReadOnlyList<MediaItem>> GetMyPlaylistsAsync(string accessToken, CancellationToken ct = default)
