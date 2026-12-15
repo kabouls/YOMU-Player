@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _errorBarText;
 
     private readonly PlayerBar _bar;
+    private readonly MprisService _mpris;
 
     private PageRequest? _currentRequest;
     private readonly Stack<PageRequest> _backStack = new();
@@ -325,6 +326,7 @@ public sealed partial class MainWindow : Window
         _bar.TogglePlayerRequested += TogglePlayer;
         _bar.Ticked += () =>
         {
+            _mpris?.Sync();
             if (_lite) UpdateLite();
         };
 
@@ -368,9 +370,7 @@ public sealed partial class MainWindow : Window
         UpdateService.UpdateAvailable += info =>
             Dispatcher.UIThread.Post(() => ShowUpdateChip(info));
 
-        // MPRIS (org.mpris.MediaPlayer2) is intentionally not registered yet: Tmds.DBus.Protocol
-        // pooled writers proved unreliable in this process (dbus-broker drops the connection with
-        // "invalid body"). Media keys still work while the window is focused (see Root_KeyDown).
+        _mpris = new MprisService(AppServices.Player);
 
         ApplyWindowState();
         _initialized = true;
@@ -384,6 +384,7 @@ public sealed partial class MainWindow : Window
         {
             SaveWindowState();
             MemoryTrimmer.Stop();
+            _mpris?.Dispose();
             AppServices.Shutdown();
             SingleInstance.Release();
             if (ReferenceEquals(MainWindowInstance.Current, this)) MainWindowInstance.Current = null;
