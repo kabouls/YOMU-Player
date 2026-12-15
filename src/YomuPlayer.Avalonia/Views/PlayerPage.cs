@@ -76,13 +76,7 @@ public sealed class PlayerPage : UserControl
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
-            Child = new TextBlock
-            {
-                Text = "🎵",
-                FontSize = 40,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = Icons.Create("music_note", 64, Ui.SecondaryTextBrush)
         };
         leftGrid.Children.Add(_artPlaceholder);
         _leftPane.Child = leftGrid;
@@ -94,14 +88,14 @@ public sealed class PlayerPage : UserControl
         _layoutGrid.Children.Add(_rightPane);
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        _queueTabButton = Ui.IconToggle("Queue", SelectQueueTab, tooltip: "Up next");
-        _queueTabButton.Content = Ui.Text("Up next", size: 14, weight: FontWeight.SemiBold);
+        _queueTabButton = Ui.IconToggle("queue_music", SelectQueueTab, tooltip: "Up next");
+        _queueTabButton.Content = TabContent("queue_music", "Up next");
         _queueTabButton.Width = double.NaN;
         _queueTabButton.Padding = new Thickness(14, 6);
         _queueTabButton.CornerRadius = new CornerRadius(8);
         _queueTabButton.IsChecked = true;
-        _lyricsTabButton = Ui.IconToggle("Lyrics", SelectLyricsTab, tooltip: "Lyrics");
-        _lyricsTabButton.Content = Ui.Text("Lyrics", size: 14, weight: FontWeight.SemiBold);
+        _lyricsTabButton = Ui.IconToggle("lyrics", SelectLyricsTab, tooltip: "Lyrics");
+        _lyricsTabButton.Content = TabContent("lyrics", "Lyrics");
         _lyricsTabButton.Width = double.NaN;
         _lyricsTabButton.Padding = new Thickness(14, 6);
         _lyricsTabButton.CornerRadius = new CornerRadius(8);
@@ -159,6 +153,14 @@ public sealed class PlayerPage : UserControl
             Dispatcher.UIThread.Post(FitArt);
         };
         DetachedFromVisualTree += (_, _) => Unsubscribe();
+    }
+
+    private static Control TabContent(string icon, string text)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        panel.Children.Add(Icons.Create(icon, 18));
+        panel.Children.Add(Ui.Text(text, size: 14, weight: FontWeight.SemiBold));
+        return panel;
     }
 
     private void SelectQueueTab() => SelectTab(PlayerTab.Queue, load: true);

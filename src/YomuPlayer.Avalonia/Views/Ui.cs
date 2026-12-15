@@ -63,21 +63,35 @@ public static class Ui
     public static Button AccentButton(string content, Action onClick, string? tooltip = null) =>
         Button(content, onClick, accent: true, tooltip);
 
-    // Icon buttons use plain Unicode symbols (present in every Linux font stack) instead of a
-    // bundled icon font: zero extra assets, zero extra startup cost.
-    public static Button IconButton(string glyph, Action onClick, string? tooltip = null,
-        double size = 44, double fontSize = 17, bool accent = false)
+    // Button with a leading Material icon and a label (Play / Shuffle / Delete style actions).
+    public static Button IconTextButton(string icon, string text, Action onClick, bool accent = false, string? tooltip = null)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        content.Children.Add(Icons.Create(icon, 18));
+        content.Children.Add(Text(text, size: 14, weight: FontWeight.SemiBold));
+        var button = new Button
+        {
+            Content = content,
+            Padding = new Thickness(20, 10),
+            CornerRadius = new CornerRadius(8),
+            Background = accent ? AccentBrush : Brush(0xFF, 0x2A, 0x2A, 0x2A),
+            Foreground = White,
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        if (tooltip is not null) ToolTip.SetTip(button, tooltip);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    // Icon buttons render Material Symbols paths (see Icons.cs): the same icon family YouTube
+    // Music uses, parsed once and tinted per state - no icon font, no emoji rendering surprises.
+    public static Button IconButton(string icon, Action onClick, string? tooltip = null,
+        double size = 44, double iconSize = 24, bool accent = false)
     {
         var button = new Button
         {
-            Content = new TextBlock
-            {
-                Text = glyph,
-                FontSize = fontSize,
-                Foreground = White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            },
+            Content = Icons.Create(icon, iconSize),
             Width = size,
             Height = size,
             MinWidth = 0,
@@ -94,18 +108,11 @@ public static class Ui
         return button;
     }
 
-    public static global::Avalonia.Controls.Primitives.ToggleButton IconToggle(string glyph, Action onClick, string? tooltip = null, double size = 44)
+    public static global::Avalonia.Controls.Primitives.ToggleButton IconToggle(string icon, Action onClick, string? tooltip = null, double size = 44)
     {
         var button = new global::Avalonia.Controls.Primitives.ToggleButton
         {
-            Content = new TextBlock
-            {
-                Text = glyph,
-                FontSize = 16,
-                Foreground = White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            },
+            Content = Icons.Create(icon, 22),
             Width = size,
             Height = size,
             MinWidth = 0,
@@ -248,14 +255,7 @@ public static class Ui
             Background = Brush(0xCC, 0x00, 0x00, 0x00),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = "▶",
-                FontSize = 18,
-                Foreground = White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = Icons.Create("play_arrow", 20)
         });
 
         var artGrid = new Grid { Width = 160, Height = 170 };
@@ -543,15 +543,8 @@ public static class Ui
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var status = new TextBlock
-        {
-            Text = isCurrent ? "▶" : isPlayed ? "✓" : "▶",
-            FontSize = 11,
-            Foreground = White,
-            Opacity = isCurrent ? 1.0 : isPlayed ? 0.55 : 0.85,
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
+        var status = Icons.Create(isPlayed && !isCurrent ? "check" : "play_arrow", 14);
+        status.Opacity = isCurrent ? 1.0 : isPlayed ? 0.55 : 0.85;
         grid.Children.Add(status);
 
         var art = ArtBox(track.ThumbnailUrl, 40, 5, 96);

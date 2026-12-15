@@ -32,7 +32,7 @@ public sealed class PlayerBar : UserControl
 
     private readonly ProgressBar _resolvingBar;
     private readonly Slider _positionSlider;
-    private readonly TextBlock _playPauseIcon;
+    private readonly global::Avalonia.Controls.Shapes.Path _playPauseIcon;
     private readonly ProgressBar _playRing;
     private readonly ProgressBar _artRing;
     private readonly Border _artScrim;
@@ -42,18 +42,18 @@ public sealed class PlayerBar : UserControl
     private readonly Border _nowExplicitBadge;
     private readonly TextBlock _timeText = Ui.Secondary("0:00 / 0:00");
     private readonly Button _likeButton;
-    private readonly TextBlock _likeIcon;
+    private readonly global::Avalonia.Controls.Shapes.Path _likeIcon;
     private readonly Button _dislikeButton;
-    private readonly TextBlock _dislikeIcon;
+    private readonly global::Avalonia.Controls.Shapes.Path _dislikeIcon;
     private readonly Button _shuffleToggle;
     private readonly Button _repeatButton;
-    private readonly TextBlock _repeatIcon;
+    private readonly global::Avalonia.Controls.Shapes.Path _repeatIcon;
     private readonly StackPanel _volumePanel;
     private readonly Slider _volumeSlider;
-    private readonly TextBlock _volumeIcon;
+    private readonly global::Avalonia.Controls.Shapes.Path _volumeIcon;
     private readonly Button _devicesButton;
     private readonly Button _togglePlayerButton;
-    private readonly TextBlock _togglePlayerIcon;
+    private readonly global::Avalonia.Controls.Shapes.Path _togglePlayerIcon;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool _isNarrow;
 
@@ -116,9 +116,9 @@ public sealed class PlayerBar : UserControl
 
         // Transport (left)
         var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        transport.Children.Add(Ui.IconButton("⏮", () => Ui.Fire(() => _player.PreviousAsync()), tooltip: "Previous", fontSize: 16));
+        transport.Children.Add(Ui.IconButton("skip_previous", () => Ui.Fire(() => _player.PreviousAsync()), tooltip: "Previous", iconSize: 22));
 
-        _playPauseIcon = new TextBlock { Text = "▶", FontSize = 18, Foreground = Ui.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _playPauseIcon = Icons.Create("play_arrow", 20);
         _playRing = new ProgressBar { IsIndeterminate = true, Width = 22, Height = 22, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var playContent = new Grid { Width = 48, Height = 48 };
         playContent.Children.Add(_playPauseIcon);
@@ -139,7 +139,7 @@ public sealed class PlayerBar : UserControl
         ToolTip.SetTip(playPauseButton, "Play / pause");
         playPauseButton.Click += (_, _) => _player.TogglePause();
         transport.Children.Add(playPauseButton);
-        transport.Children.Add(Ui.IconButton("⏭", () => Ui.Fire(() => _player.NextAsync()), tooltip: "Next", fontSize: 16));
+        transport.Children.Add(Ui.IconButton("skip_next", () => Ui.Fire(() => _player.NextAsync()), tooltip: "Next", iconSize: 22));
         _timeText.Margin = new Thickness(12, 0, 0, 0);
         _timeText.VerticalAlignment = VerticalAlignment.Center;
         transport.Children.Add(_timeText);
@@ -211,22 +211,22 @@ public sealed class PlayerBar : UserControl
         Grid.SetColumn(extras, 2);
         content.Children.Add(extras);
 
-        _likeIcon = new TextBlock { Text = "♡", FontSize = 18, Foreground = Ui.White, Opacity = 0.55, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _likeIcon = Icons.Create("thumb_up", 22); _likeIcon.Opacity = 0.55;
         _likeButton = MakeRatingButton(_likeIcon, "Like this song");
         _likeButton.Click += (_, _) => Ui.Fire(() => ToggleRatingAsync(TrackRating.Like));
         extras.Children.Add(_likeButton);
 
-        _dislikeIcon = new TextBlock { Text = "👎", FontSize = 15, Foreground = Ui.White, Opacity = 0.55, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _dislikeIcon = Icons.Create("thumb_down", 22); _dislikeIcon.Opacity = 0.55;
         _dislikeButton = MakeRatingButton(_dislikeIcon, "Dislike this song");
         _dislikeButton.Click += (_, _) => Ui.Fire(() => ToggleRatingAsync(TrackRating.Dislike));
         extras.Children.Add(_dislikeButton);
 
-        _devicesButton = Ui.IconButton("🖥", () => ShowDevicesFlyout(), tooltip: "Playback devices");
+        _devicesButton = Ui.IconButton("devices", () => ShowDevicesFlyout(), tooltip: "Playback devices");
         extras.Children.Add(_devicesButton);
 
         // Volume
         _volumePanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(4, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        _volumeIcon = new TextBlock { Text = "🔊", FontSize = 15, Foreground = Ui.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _volumeIcon = Icons.Create("volume_up", 22);
         var muteButton = new Button
         {
             Content = _volumeIcon,
@@ -261,10 +261,10 @@ public sealed class PlayerBar : UserControl
         _volumeSlider.PointerWheelChanged += VolumePanel_PointerWheelChanged;
         extras.Children.Add(_volumePanel);
 
-        _shuffleToggle = Ui.IconButton("🔀", ToggleShuffle, tooltip: "Shuffle");
+        _shuffleToggle = Ui.IconButton("shuffle", ToggleShuffle, tooltip: "Shuffle");
         extras.Children.Add(_shuffleToggle);
 
-        _repeatIcon = new TextBlock { Text = "🔁", FontSize = 16, Foreground = Ui.White, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _repeatIcon = Icons.Create("repeat", 22); _repeatIcon.Opacity = 0.5;
         _repeatButton = new Button
         {
             Content = _repeatIcon,
@@ -279,10 +279,10 @@ public sealed class PlayerBar : UserControl
         _repeatButton.Click += (_, _) => CycleRepeat();
         extras.Children.Add(_repeatButton);
 
-        var settingsButton = Ui.IconButton("⚙", () => ShowSettingsFlyout(), tooltip: "Playback settings");
+        var settingsButton = Ui.IconButton("settings", () => ShowSettingsFlyout(), tooltip: "Playback settings");
         extras.Children.Add(settingsButton);
 
-        _togglePlayerIcon = new TextBlock { Text = "▴", FontSize = 14, Foreground = Ui.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _togglePlayerIcon = Icons.Create("expand_less", 22);
         _togglePlayerButton = new Button
         {
             Content = _togglePlayerIcon,
@@ -322,7 +322,7 @@ public sealed class PlayerBar : UserControl
         DetachedFromVisualTree += (_, _) => _timer.Stop();
     }
 
-    private Button MakeRatingButton(TextBlock icon, string tooltip)
+    private Button MakeRatingButton(global::Avalonia.Controls.Shapes.Path icon, string tooltip)
     {
         var button = new Button
         {
@@ -361,7 +361,7 @@ public sealed class PlayerBar : UserControl
         _artRing.IsVisible = loading;
         _playRing.IsVisible = loading;
         _playPauseIcon.IsVisible = !loading;
-        _playPauseIcon.Text = _player.IsPlaying ? "❚❚" : "▶";
+        Icons.Set(_playPauseIcon, _player.IsPlaying ? "pause" : "play_arrow");
         _nowTitle.Opacity = loading ? 0.6 : 1.0;
         _nowArtist.Text = loading ? "Loading…" : _artist;
     }
@@ -437,9 +437,9 @@ public sealed class PlayerBar : UserControl
     {
         var liked = _rating == TrackRating.Like;
         var disliked = _rating == TrackRating.Dislike;
-        _likeIcon.Text = liked ? "♥" : "♡";
+        Icons.Set(_likeIcon, liked ? "thumb_up_filled" : "thumb_up");
         _likeIcon.Opacity = liked ? 1.0 : 0.55;
-        _dislikeIcon.Text = disliked ? "👎" : "👎";
+        Icons.Set(_dislikeIcon, disliked ? "thumb_down_filled" : "thumb_down");
         _dislikeIcon.Opacity = disliked ? 1.0 : 0.55;
         ToolTip.SetTip(_likeButton,
             !AppServices.Auth.IsSignedIn ? "Sign in to like songs"
@@ -520,7 +520,7 @@ public sealed class PlayerBar : UserControl
         }
 
         // Repeat glyph/opacity can change from Lite mode.
-        _repeatIcon.Text = _player.Queue.Repeat == RepeatMode.One ? "🔂" : "🔁";
+        Icons.Set(_repeatIcon, _player.Queue.Repeat == RepeatMode.One ? "repeat_one" : "repeat");
         _repeatIcon.Opacity = _player.Queue.Repeat == RepeatMode.Off ? 0.5 : 1.0;
 
         Ticked?.Invoke();
@@ -536,14 +536,14 @@ public sealed class PlayerBar : UserControl
             RepeatMode.All => RepeatMode.One,
             _ => RepeatMode.Off
         };
-        _repeatIcon.Text = _player.Queue.Repeat == RepeatMode.One ? "🔂" : "🔁";
+        Icons.Set(_repeatIcon, _player.Queue.Repeat == RepeatMode.One ? "repeat_one" : "repeat");
         _repeatIcon.Opacity = _player.Queue.Repeat == RepeatMode.Off ? 0.5 : 1.0;
     }
 
     // Called by MainWindow after navigation so the chevron reflects whether the player page is showing.
     public void SetPlayerOpen(bool open)
     {
-        _togglePlayerIcon.Text = open ? "▾" : "▴";
+        Icons.Set(_togglePlayerIcon, open ? "expand_more" : "expand_less");
         ToolTip.SetTip(_togglePlayerButton, open ? "Close player" : "Open player");
     }
 
@@ -616,7 +616,7 @@ public sealed class PlayerBar : UserControl
             _volumeSlider.Value = volume;
             _syncingVolume = false;
         }
-        _volumeIcon.Text = volume == 0 ? "🔇" : "🔊";
+        Icons.Set(_volumeIcon, volume == 0 ? "volume_off" : "volume_up");
     }
 
 

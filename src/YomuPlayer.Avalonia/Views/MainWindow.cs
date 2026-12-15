@@ -79,15 +79,15 @@ public sealed partial class MainWindow : Window
     private Grid _litePanel;
     private TextBlock _liteTitle = null!;
     private TextBlock _liteArtist = null!;
-    private TextBlock _litePlayIcon = null!;
+    private global::Avalonia.Controls.Shapes.Path _litePlayIcon = null!;
     private ToggleButton _liteShuffle = null!;
     private Button _liteRepeatButton = null!;
-    private TextBlock _liteRepeatIcon = null!;
+    private global::Avalonia.Controls.Shapes.Path _liteRepeatIcon = null!;
     private Button _liteLikeButton = null!;
-    private TextBlock _liteLikeIcon = null!;
+    private global::Avalonia.Controls.Shapes.Path _liteLikeIcon = null!;
     private Button _liteDislikeButton = null!;
-    private TextBlock _liteDislikeIcon = null!;
-    private TextBlock _liteVolumeIcon = null!;
+    private global::Avalonia.Controls.Shapes.Path _liteDislikeIcon = null!;
+    private global::Avalonia.Controls.Shapes.Path _liteVolumeIcon = null!;
     private Slider _liteVolume = null!;
     private TextBlock _liteVolumeText = null!;
     private readonly StackPanel _liteQueueHost = new();
@@ -129,7 +129,7 @@ public sealed partial class MainWindow : Window
         _rootGrid.Children.Add(titleBar);
 
         _titleLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        _menuButton = Ui.IconButton("☰", ToggleSidebar, tooltip: "Menu", size: 44);
+        _menuButton = Ui.IconButton("menu", ToggleSidebar, tooltip: "Menu", size: 44);
         _titleLeft.Children.Add(_menuButton);
 
         _updateChip = new Button
@@ -140,7 +140,7 @@ public sealed partial class MainWindow : Window
                 Spacing = 6,
                 Children =
                 {
-                    new TextBlock { Text = "⬆", FontSize = 12, Foreground = Ui.White, VerticalAlignment = VerticalAlignment.Center },
+                    Icons.Create("download", 14),
                     new TextBlock { Text = "Update available", FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.White, VerticalAlignment = VerticalAlignment.Center }
                 }
             },
@@ -159,8 +159,7 @@ public sealed partial class MainWindow : Window
         _updateChip.Click += (_, _) => Ui.Fire(UpdateChipClickedAsync);
         _titleLeft.Children.Add(_updateChip);
 
-        _backButton = Ui.IconButton("‹", GoBack, tooltip: "Back", size: 44);
-        _backButton.FontSize = 22;
+        _backButton = Ui.IconButton("arrow_back", GoBack, tooltip: "Back", size: 44);
         _backButton.IsVisible = false;
         _titleLeft.Children.Add(_backButton);
 
@@ -170,7 +169,7 @@ public sealed partial class MainWindow : Window
         _titleLeft.Children.Add(_wordmark);
         titleBar.Children.Add(_titleLeft);
 
-        _liteExitButton = Ui.Button("‹  Back to normal mode", ExitLite);
+        _liteExitButton = Ui.IconTextButton("arrow_back", "Back to normal mode", ExitLite);
         _liteExitButton.VerticalAlignment = VerticalAlignment.Center;
         _liteExitButton.Margin = new Thickness(10, 0, 0, 0);
         _liteExitButton.IsVisible = false;
@@ -259,9 +258,9 @@ public sealed partial class MainWindow : Window
         _sidebarStack = new StackPanel { Spacing = 2 };
         sidebarScroll.Content = _sidebarStack;
 
-        _homeNav = NavButton("⌂", "Home", () => Navigate(new PageRequest("Home", PageKind.Home, "FEmusic_home"), top: true));
-        _exploreNav = NavButton("🧭", "Explore", () => Navigate(new PageRequest("Explore", PageKind.Browse, "FEmusic_explore"), top: true));
-        _libraryNav = NavButton("📚", "Library", () => Navigate(new PageRequest("Library", PageKind.Library), top: true));
+        _homeNav = NavButton("home", "Home", () => Navigate(new PageRequest("Home", PageKind.Home, "FEmusic_home"), top: true));
+        _exploreNav = NavButton("explore", "Explore", () => Navigate(new PageRequest("Explore", PageKind.Browse, "FEmusic_explore"), top: true));
+        _libraryNav = NavButton("library_music", "Library", () => Navigate(new PageRequest("Library", PageKind.Library), top: true));
         _sidebarStack.Children.Add(_homeNav);
         _sidebarStack.Children.Add(_exploreNav);
         _sidebarStack.Children.Add(_libraryNav);
@@ -271,11 +270,11 @@ public sealed partial class MainWindow : Window
         _libraryHeader.IsVisible = false;
         _sidebarStack.Children.Add(_libraryHeader);
 
-        _newPlaylistNav = NavButton("＋", "New playlist", () => Ui.Fire(CreatePlaylistAsync));
+        _newPlaylistNav = NavButton("playlist_add", "New playlist", () => Ui.Fire(CreatePlaylistAsync));
         _newPlaylistNav.IsVisible = false;
         _sidebarStack.Children.Add(_newPlaylistNav);
 
-        _likedMusicNav = NavButton("♥", "Liked Music", () =>
+        _likedMusicNav = NavButton("favorite", "Liked Music", () =>
             Navigate(new PageRequest("Liked Music", PageKind.Collection, Item: AppServices.LikedMusic), top: true));
         _likedMusicNav.IsVisible = false;
         _sidebarStack.Children.Add(_likedMusicNav);
@@ -287,7 +286,7 @@ public sealed partial class MainWindow : Window
         middle.Children.Add(_contentHost);
 
         _errorBarText = Ui.Text("", size: 13);
-        var errorClose = Ui.IconButton("✕", HideErrorBar, tooltip: "Dismiss", size: 28, fontSize: 12);
+        var errorClose = Ui.IconButton("close", HideErrorBar, tooltip: "Dismiss", size: 28, iconSize: 18);
         var errorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         errorRow.Children.Add(_errorBarText);
         errorRow.Children.Add(errorClose);
@@ -424,15 +423,9 @@ public sealed partial class MainWindow : Window
     private Button NavButton(string icon, string label, Action onClick)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        content.Children.Add(new TextBlock
-        {
-            Text = icon,
-            FontSize = 16,
-            Foreground = Ui.White,
-            Width = 24,
-            TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        });
+        var iconPath = Icons.Create(icon, 24);
+        iconPath.HorizontalAlignment = HorizontalAlignment.Center;
+        content.Children.Add(iconPath);
         var text = new TextBlock
         {
             Text = label,
@@ -709,7 +702,7 @@ public sealed partial class MainWindow : Window
 
             foreach (var playlist in playlists.Take(30))
             {
-                var item = NavButton("🎵", playlist.Title, () =>
+                var item = NavButton("queue_music", playlist.Title, () =>
                     Navigate(new PageRequest(playlist.Title, PageKind.Collection, Item: playlist), top: true));
                 item.Tag = playlist;
                 ToolTip.SetTip(item, playlist.Title);
@@ -966,7 +959,7 @@ public sealed partial class MainWindow : Window
                     Spacing = 12,
                     Children =
                     {
-                        new TextBlock { Text = "🔍", FontSize = 13, VerticalAlignment = VerticalAlignment.Center },
+                        Icons.Create("search", 18),
                         new TextBlock { Text = suggestion, FontSize = 14, Foreground = Ui.White, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }
                     }
                 },

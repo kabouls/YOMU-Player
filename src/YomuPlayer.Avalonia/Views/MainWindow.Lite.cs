@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         for (var i = 0; i < 7; i++)
             controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        _liteShuffle = Ui.IconToggle("🔀", () =>
+        _liteShuffle = Ui.IconToggle("shuffle", () =>
         {
             // ToggleButton flips IsChecked before Click; sync the queue to it.
             AppServices.Player.Queue.Shuffle = _liteShuffle.IsChecked == true;
@@ -40,19 +40,12 @@ public sealed partial class MainWindow
         Grid.SetColumn(_liteShuffle, 0);
         controls.Children.Add(_liteShuffle);
 
-        var prev = Ui.IconButton("⏮", () => Ui.Fire(() => AppServices.Player.PreviousAsync()), tooltip: "Previous", size: 40, fontSize: 14);
+        var prev = Ui.IconButton("skip_previous", () => Ui.Fire(() => AppServices.Player.PreviousAsync()), tooltip: "Previous", size: 40, iconSize: 20);
         prev.HorizontalAlignment = HorizontalAlignment.Center;
         Grid.SetColumn(prev, 1);
         controls.Children.Add(prev);
 
-        _litePlayIcon = new TextBlock
-        {
-            Text = "▶",
-            FontSize = 16,
-            Foreground = Ui.White,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        _litePlayIcon = Icons.Create("play_arrow", 20);
         var play = new Button
         {
             Content = _litePlayIcon,
@@ -71,20 +64,12 @@ public sealed partial class MainWindow
         Grid.SetColumn(play, 2);
         controls.Children.Add(play);
 
-        var next = Ui.IconButton("⏭", () => Ui.Fire(() => AppServices.Player.NextAsync()), tooltip: "Next", size: 40, fontSize: 14);
+        var next = Ui.IconButton("skip_next", () => Ui.Fire(() => AppServices.Player.NextAsync()), tooltip: "Next", size: 40, iconSize: 20);
         next.HorizontalAlignment = HorizontalAlignment.Center;
         Grid.SetColumn(next, 3);
         controls.Children.Add(next);
 
-        _liteRepeatIcon = new TextBlock
-        {
-            Text = "🔁",
-            FontSize = 14,
-            Foreground = Ui.White,
-            Opacity = 0.5,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        _liteRepeatIcon = Icons.Create("repeat", 20); _liteRepeatIcon.Opacity = 0.5;
         _liteRepeatButton = new Button
         {
             Content = _liteRepeatIcon,
@@ -101,13 +86,13 @@ public sealed partial class MainWindow
         Grid.SetColumn(_liteRepeatButton, 4);
         controls.Children.Add(_liteRepeatButton);
 
-        _liteLikeIcon = new TextBlock { Text = "♡", FontSize = 16, Foreground = Ui.White, Opacity = 0.55, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _liteLikeIcon = Icons.Create("thumb_up", 20); _liteLikeIcon.Opacity = 0.55;
         _liteLikeButton = MakeLiteRatingButton(_liteLikeIcon, "Like this song");
         _liteLikeButton.Click += (_, _) => Ui.Fire(() => ToggleLiteRatingAsync(TrackRating.Like));
         Grid.SetColumn(_liteLikeButton, 5);
         controls.Children.Add(_liteLikeButton);
 
-        _liteDislikeIcon = new TextBlock { Text = "👎", FontSize = 14, Foreground = Ui.White, Opacity = 0.55, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _liteDislikeIcon = Icons.Create("thumb_down", 20); _liteDislikeIcon.Opacity = 0.55;
         _liteDislikeButton = MakeLiteRatingButton(_liteDislikeIcon, "Dislike this song");
         _liteDislikeButton.Click += (_, _) => Ui.Fire(() => ToggleLiteRatingAsync(TrackRating.Dislike));
         Grid.SetColumn(_liteDislikeButton, 6);
@@ -125,14 +110,7 @@ public sealed partial class MainWindow
         volumeLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         volumeLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _liteVolumeIcon = new TextBlock
-        {
-            Text = "🔊",
-            FontSize = 14,
-            Foreground = Ui.White,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        _liteVolumeIcon = Icons.Create("volume_up", 20);
         var mute = new Button
         {
             Content = _liteVolumeIcon,
@@ -182,8 +160,8 @@ public sealed partial class MainWindow
 
         var rightButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         Grid.SetColumn(rightButtons, 1);
-        var devices = Ui.IconButton("🖥", () => Ui.Fire(LiteDevicesAsync), tooltip: "Playback devices", size: 34, fontSize: 14);
-        var settings = Ui.IconButton("⚙", () => Ui.Fire(LiteSettingsAsync), tooltip: "Settings", size: 34, fontSize: 14);
+        var devices = Ui.IconButton("devices", () => Ui.Fire(LiteDevicesAsync), tooltip: "Playback devices", size: 34, iconSize: 20);
+        var settings = Ui.IconButton("settings", () => Ui.Fire(LiteSettingsAsync), tooltip: "Settings", size: 34, iconSize: 20);
         rightButtons.Children.Add(devices);
         rightButtons.Children.Add(settings);
         volumeRow.Children.Add(rightButtons);
@@ -201,7 +179,7 @@ public sealed partial class MainWindow
         return panel;
     }
 
-    private Button MakeLiteRatingButton(TextBlock icon, string tooltip)
+    private Button MakeLiteRatingButton(global::Avalonia.Controls.Shapes.Path icon, string tooltip)
     {
         var button = new Button
         {
@@ -348,12 +326,12 @@ public sealed partial class MainWindow
         UpdateLiteRating();
 
         _liteArtist.Text = p.IsLoading ? "Loading…" : track?.ArtistLine ?? "";
-        _litePlayIcon.Text = p.IsPlaying ? "❚❚" : "▶";
+        Icons.Set(_litePlayIcon, p.IsPlaying ? "pause" : "play_arrow");
         UpdateLiteQueue();
 
         if ((_liteShuffle.IsChecked == true) != p.Queue.Shuffle)
             _liteShuffle.IsChecked = p.Queue.Shuffle;
-        _liteRepeatIcon.Text = p.Queue.Repeat == RepeatMode.One ? "🔂" : "🔁";
+        Icons.Set(_liteRepeatIcon, p.Queue.Repeat == RepeatMode.One ? "repeat_one" : "repeat");
         _liteRepeatIcon.Opacity = p.Queue.Repeat == RepeatMode.Off ? 0.5 : 1.0;
         SyncLiteVolume();
     }
@@ -387,14 +365,8 @@ public sealed partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var status = new TextBlock
-        {
-            Text = isCurrent ? "▶" : isPlayed ? "✓" : "▶",
-            FontSize = 10,
-            Foreground = Ui.White,
-            Opacity = isCurrent ? 1.0 : isPlayed ? 0.55 : 0.85,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        var status = Icons.Create(isPlayed && !isCurrent ? "check" : "play_arrow", 12);
+        status.Opacity = isCurrent ? 1.0 : isPlayed ? 0.55 : 0.85;
         grid.Children.Add(status);
 
         var texts = new StackPanel { Spacing = 1 };
@@ -488,7 +460,7 @@ public sealed partial class MainWindow
             _liteVolumeSync = false;
         }
         _liteVolumeText.Text = volume.ToString();
-        _liteVolumeIcon.Text = volume == 0 ? "🔇" : "🔊";
+        Icons.Set(_liteVolumeIcon, volume == 0 ? "volume_off" : "volume_up");
     }
 
     private void UpdateLiteRating()
@@ -498,7 +470,7 @@ public sealed partial class MainWindow
         _liteDislikeButton.IsEnabled = enabled;
         var liked = _liteRating == TrackRating.Like;
         var disliked = _liteRating == TrackRating.Dislike;
-        _liteLikeIcon.Text = liked ? "♥" : "♡";
+        Icons.Set(_liteLikeIcon, liked ? "thumb_up_filled" : "thumb_up");
         _liteLikeIcon.Opacity = liked ? 1.0 : 0.55;
         _liteDislikeIcon.Opacity = disliked ? 1.0 : 0.55;
         ToolTip.SetTip(_liteLikeButton,

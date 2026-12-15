@@ -56,7 +56,7 @@ public sealed class HomePage : UserControl
             VerticalAlignment = VerticalAlignment.Center
         };
         headerButtons.Children.Add(Ui.Button("Genres", () => Ui.Fire(GenresAsync), tooltip: "Pick a YouTube Music genre for a Home row"));
-        _shuffleToggle = Ui.IconToggle("🔀", () => { }, tooltip: "Shuffle the For You shelves");
+        _shuffleToggle = Ui.IconToggle("shuffle", () => { }, tooltip: "Shuffle the For You shelves");
         // IconToggle reports its post-click state through Click; use IsChecked after the toggle flips.
         _shuffleToggle.Click += (_, _) => Ui.Fire(ShuffleToggleAsync);
         headerButtons.Children.Add(_shuffleToggle);

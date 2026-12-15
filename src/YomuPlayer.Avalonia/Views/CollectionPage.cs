@@ -119,11 +119,11 @@ public sealed class CollectionPage : UserControl
         headerTexts.Children.Add(_statsText);
 
         var headerButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 8, 0, 0) };
-        _playAllButton = Ui.AccentButton("▶  Play", () => Ui.Fire(PlayAllAsync));
+        _playAllButton = Ui.IconTextButton("play_arrow", "Play", () => Ui.Fire(PlayAllAsync), accent: true);
         _playAllButton.IsEnabled = false;
-        _shuffleButton = Ui.Button("🔀  Shuffle", () => Ui.Fire(ShuffleAsync));
+        _shuffleButton = Ui.IconTextButton("shuffle", "Shuffle", () => Ui.Fire(ShuffleAsync));
         _shuffleButton.IsEnabled = false;
-        _deleteButton = Ui.Button("🗑  Delete", () => Ui.Fire(DeleteAsync), tooltip: "Delete this playlist");
+        _deleteButton = Ui.IconTextButton("delete", "Delete", () => Ui.Fire(DeleteAsync), tooltip: "Delete this playlist");
         _deleteButton.IsVisible = false;
         _busy = new ProgressBar { IsIndeterminate = true, Width = 28, Height = 28, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
         headerButtons.Children.Add(_playAllButton);

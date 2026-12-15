@@ -32,7 +32,7 @@ public sealed class SearchPage : UserControl
     private readonly Border _heroPill;
     private readonly TextBlock _heroKind;
     private readonly TextBlock _heroPrimaryText;
-    private readonly TextBlock _heroPrimaryIcon;
+    private readonly global::Avalonia.Controls.Shapes.Path _heroPrimaryIcon;
     private Button _heroPrimaryButton = null!;
     private Button? _heroShuffleButton;
     private Button? _heroOpenButton;
@@ -82,7 +82,7 @@ public sealed class SearchPage : UserControl
         heroTexts.Children.Add(_heroSubtitle);
 
         var heroButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-        _heroPrimaryIcon = new TextBlock { Text = "▶", FontSize = 14, Foreground = Ui.White, VerticalAlignment = VerticalAlignment.Center };
+        _heroPrimaryIcon = Icons.Create("play_arrow", 18);
         _heroPrimaryText = new TextBlock { Text = "Play", FontSize = 14, Foreground = Ui.White, VerticalAlignment = VerticalAlignment.Center };
         var primaryContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         primaryContent.Children.Add(_heroPrimaryIcon);
@@ -98,8 +98,8 @@ public sealed class SearchPage : UserControl
         };
         _heroPrimaryButton.Click += (_, _) => Ui.Fire(HeroPrimaryAsync);
         heroButtons.Children.Add(_heroPrimaryButton);
-        _heroShuffleButton = Ui.Button("Shuffle", () => Ui.Fire(HeroShuffleAsync));
-        _heroOpenButton = Ui.Button("Open", () => Ui.Fire(HeroOpenAsync));
+        _heroShuffleButton = Ui.IconTextButton("shuffle", "Shuffle", () => Ui.Fire(HeroShuffleAsync));
+        _heroOpenButton = Ui.IconTextButton("open_in_new", "Open", () => Ui.Fire(HeroOpenAsync));
         heroButtons.Children.Add(_heroShuffleButton);
         heroButtons.Children.Add(_heroOpenButton);
         heroTexts.Children.Add(heroButtons);
@@ -229,7 +229,7 @@ public sealed class SearchPage : UserControl
         _heroArtBorder.CornerRadius = new CornerRadius(hero.Kind == MediaKind.Artist ? 84 : 12);
         if (_heroShuffleButton is not null) _heroShuffleButton.IsVisible = false;
         if (_heroOpenButton is not null) _heroOpenButton.IsVisible = false;
-        _heroPrimaryIcon.Text = "▶";
+        Icons.Set(_heroPrimaryIcon, "play_arrow");
         _heroSongs = Array.Empty<Track>();
 
         switch (hero.Kind)
@@ -250,7 +250,7 @@ public sealed class SearchPage : UserControl
 
             case MediaKind.Album or MediaKind.Playlist:
                 _heroPrimaryText.Text = "Open";
-                _heroPrimaryIcon.Text = "↗";
+                Icons.Set(_heroPrimaryIcon, "open_in_new");
                 break;
 
             default:

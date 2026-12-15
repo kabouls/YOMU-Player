@@ -51,9 +51,9 @@ public sealed class ArtistPage : UserControl
         _aboutText.IsVisible = false;
         texts.Children.Add(_aboutText);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 6, 0, 0) };
-        _playButton = Ui.AccentButton("▶  Play", () => Ui.Fire(PlayAsync));
+        _playButton = Ui.IconTextButton("play_arrow", "Play", () => Ui.Fire(PlayAsync), accent: true);
         _playButton.IsEnabled = false;
-        _shuffleButton = Ui.Button("🔀  Shuffle", () => Ui.Fire(ShuffleAsync));
+        _shuffleButton = Ui.IconTextButton("shuffle", "Shuffle", () => Ui.Fire(ShuffleAsync));
         _shuffleButton.IsEnabled = false;
         buttons.Children.Add(_playButton);
         buttons.Children.Add(_shuffleButton);
