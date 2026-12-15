@@ -163,6 +163,9 @@ public sealed class PlayerService : IDisposable
         if (Queue.MoveToOrder(orderIndex)) await PlayCurrentAsync(bypassFilter: true);
     }
 
+    // "Clear queue" button: keep the playing track, drop everything after it. Playback is untouched.
+    public void ClearUpcoming() => Queue.ClearUpcoming();
+
     public async Task NextAsync()
     {
         if (!Queue.MoveNext()) return;

@@ -96,6 +96,48 @@ public sealed class PlaybackQueue
         return true;
     }
 
+    // Moves the entry at fromOrder to toOrder in play order (queue drag-reorder). The current position
+    // follows its track; nothing starts playing as a side effect.
+    public bool MoveOrderTo(int fromOrder, int toOrder)
+    {
+        if (fromOrder < 0 || fromOrder >= _order.Count) return false;
+        toOrder = Math.Clamp(toOrder, 0, _order.Count - 1);
+        if (fromOrder == toOrder) return false;
+
+        var trackIndex = _order[fromOrder];
+        _order.RemoveAt(fromOrder);
+        _order.Insert(toOrder, trackIndex);
+
+        if (_pos == fromOrder) _pos = toOrder;
+        else if (fromOrder < _pos && toOrder >= _pos) _pos--;
+        else if (fromOrder > _pos && toOrder <= _pos) _pos++;
+
+        Changed?.Invoke();
+        return true;
+    }
+
+    // Drops everything after the current track. With nothing playing, empties the queue.
+    public bool ClearUpcoming()
+    {
+        if (_order.Count == 0) return false;
+        if (_pos < 0)
+        {
+            _tracks.Clear();
+            _order.Clear();
+            Changed?.Invoke();
+            return true;
+        }
+        if (_pos >= _order.Count - 1) return false;
+
+        var keep = _order.Take(_pos + 1).Select(i => _tracks[i]).ToList();
+        _tracks.Clear();
+        _tracks.AddRange(keep);
+        _order = Enumerable.Range(0, _tracks.Count).ToList();
+
+        Changed?.Invoke();
+        return true;
+    }
+
     // Removes an upcoming row. The current track cannot be removed: it is playing, and dropping it would leave
     // playback pointing at nothing while the audio continued.
     public bool RemoveAt(int orderIndex)
