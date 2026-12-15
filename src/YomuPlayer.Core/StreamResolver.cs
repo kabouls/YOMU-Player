@@ -69,6 +69,25 @@ public sealed class StreamResolver : IStreamResolver
             var extractMs = (int)sw.ElapsedMilliseconds;
             var node = JsonNode.Parse(json) ?? throw new InvalidOperationException("yt-dlp returned no JSON");
 
+            // Parity with the YouTube Music app: yt-dlp happily extracts streams for ordinary
+            // YouTube videos (gaming VODs, vlogs, memes) that do not exist in YTM's catalog at all.
+            // Refuse categories that are unambiguously not music/podcast content. Music videos and
+            // songs report "Music"; podcasts report things like "Science & Technology", "Education"
+            // or "Comedy" and stay playable, as they are in YTM. Missing categories are allowed.
+            var categories = node["categories"]?.AsArray()
+                .Select(c => c?.GetValue<string>())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c!)
+                .ToList();
+            if (categories is { Count: > 0 }
+                && !categories.Contains("Music", StringComparer.OrdinalIgnoreCase)
+                && categories.Any(IsNonMusicCategory))
+            {
+                var title = node["title"]?.GetValue<string>() ?? videoId;
+                throw new InvalidOperationException(
+                    $"\"{title}\" isn't available in YouTube Music (category: {string.Join(", ", categories)}).");
+            }
+
             var url = node["url"]?.GetValue<string>()
                       ?? throw new InvalidOperationException("yt-dlp JSON has no url");
             var headers = new Dictionary<string, string>();
@@ -102,6 +121,15 @@ public sealed class StreamResolver : IStreamResolver
 
     public Task PrefetchAsync(string videoId, AudioQuality quality = AudioQuality.High) =>
         ResolveAsync(videoId, quality);
+
+    // Categories that never exist in YouTube Music's catalog (verified against yt-dlp metadata:
+    // official songs/music videos report "Music", podcasts report talk categories).
+    private static bool IsNonMusicCategory(string category) => category switch
+    {
+        "Gaming" or "People & Blogs" or "Film & Animation" or "Sports" or "News & Politics"
+            or "Autos & Vehicles" or "Pets & Animals" or "Travel & Events" or "Howto & Style" => true,
+        _ => false
+    };
 
     private static async Task WaitUntilAcceptedAsync(ResolvedStream s, CancellationToken ct)
     {
