@@ -625,8 +625,15 @@ public static class Ui
             }
             default: // Cards
             {
-                var inner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-                foreach (var item in shelf.Items) inner.Children.Add(Card(item));
+                // Virtualized: only the cards near the viewport are realized (and only their artwork
+                // requested), instead of building every card in the shelf up front.
+                var inner = new ItemsControl
+                {
+                    ItemsSource = shelf.Items,
+                    ItemsPanel = new global::Avalonia.Controls.Templates.FuncTemplate<Panel>(() => new VirtualizingStackPanel { Orientation = Orientation.Horizontal }),
+                    ItemTemplate = new global::Avalonia.Controls.Templates.FuncDataTemplate<MediaItem>(
+                        (item, _) => new Border { Margin = new Thickness(0, 0, 4, 0), Child = Card(item) })
+                };
                 var scroller = new ScrollViewer
                 {
                     Content = inner,

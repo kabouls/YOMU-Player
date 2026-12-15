@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Threading;
 using System.Text.Json.Serialization;
 using YomuPlayer.Core;
 
@@ -24,6 +25,7 @@ public static class PlaybackHistory
     private static readonly string PathFile = Path.Combine(AppPaths.DataRoot, "play-history.json");
     private static readonly List<HistoryEntry> Entries = new();
     private static bool _loaded;
+    private static Timer? _saveTimer;
 
     public static event Action? Changed;
 
@@ -54,7 +56,7 @@ public static class PlaybackHistory
                 PlayedAt = DateTimeOffset.Now
             });
             if (Entries.Count > MaxEntries) Entries.RemoveRange(MaxEntries, Entries.Count - MaxEntries);
-            SaveLocked();
+            ScheduleSaveLocked();
         }
         Changed?.Invoke();
     }
@@ -65,7 +67,7 @@ public static class PlaybackHistory
         lock (Gate)
         {
             Entries.Clear();
-            SaveLocked();
+            WriteLocked();
         }
         Changed?.Invoke();
     }
@@ -98,7 +100,18 @@ public static class PlaybackHistory
         }
     }
 
-    private static void SaveLocked()
+    // Debounced: recording a track start must not serialize + rewrite the whole file synchronously
+    // on the playback thread. Writes are coalesced to at most once per 1.5s of quiet.
+    private static void ScheduleSaveLocked()
+    {
+        _saveTimer ??= new Timer(_ =>
+        {
+            lock (Gate) WriteLocked();
+        }, null, Timeout.Infinite, Timeout.Infinite);
+        _saveTimer.Change(1500, Timeout.Infinite);
+    }
+
+    private static void WriteLocked()
     {
         try
         {

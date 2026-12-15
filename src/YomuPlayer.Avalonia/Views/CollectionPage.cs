@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using System.Collections.ObjectModel;
 using YomuPlayer.Core;
 
 namespace YomuPlayer.Avalonia;
@@ -34,17 +35,21 @@ public sealed class CollectionPage : UserControl
     private readonly StackPanel _artistLinksRow;
     private readonly TextBlock _artistLinksLabel;
     private readonly WrapPanel _artistLinks;
-    private readonly StackPanel _tracksHost = new();
+    private readonly ObservableCollection<TrackRowData> _rowItems = new();
+
+    private sealed record TrackRowData(Track Track, int Index, Func<int, Task> Play, bool CanEdit);
     private readonly TextBlock _emptyText;
 
     public CollectionPage()
     {
+        // Fixed header + virtualized track list: a 900-track Liked Music collection realizes only
+        // the visible rows (and their artwork requests) instead of building every row up front.
         var rootGrid = new Grid();
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-        var pageStack = new StackPanel { Margin = new Thickness(28, 8, 28, 16), Spacing = 4 };
-        scroll.Content = pageStack;
+        rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        rootGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var header = new Grid { Margin = new Thickness(0, 8, 0, 20) };
+        var header = new Grid { Margin = new Thickness(28, 8, 28, 12) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
@@ -132,20 +137,40 @@ public sealed class CollectionPage : UserControl
         headerButtons.Children.Add(_busy);
         headerTexts.Children.Add(headerButtons);
         header.Children.Add(headerTexts);
-        pageStack.Children.Add(header);
+        Grid.SetRow(header, 0);
+        rootGrid.Children.Add(header);
 
+        var tracksView = new ItemsControl
+        {
+            ItemsSource = _rowItems,
+            ItemsPanel = new global::Avalonia.Controls.Templates.FuncTemplate<Panel>(() => new VirtualizingStackPanel()),
+            ItemTemplate = new global::Avalonia.Controls.Templates.FuncDataTemplate<TrackRowData>(
+                (data, _) => Ui.TrackRow(data.Track, data.Index, data.Play, data.CanEdit)),
+            Margin = new Thickness(20, 0, 20, 0)
+        };
+        var scroll = new ScrollViewer
+        {
+            Content = tracksView,
+            VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+        };
+
+        var listHost = new Grid();
+        Grid.SetRow(listHost, 1);
         _emptyText = Ui.Secondary("No songs yet.");
         _emptyText.IsVisible = false;
-        pageStack.Children.Add(_emptyText);
-        pageStack.Children.Add(_tracksHost);
+        _emptyText.Margin = new Thickness(28, 8, 0, 0);
+        listHost.Children.Add(scroll);
+        listHost.Children.Add(_emptyText);
+        rootGrid.Children.Add(listHost);
 
         _loadMoreButton = Ui.Button("Load more", () => Ui.Fire(LoadMoreAsync));
         _loadMoreButton.HorizontalAlignment = HorizontalAlignment.Center;
-        _loadMoreButton.Margin = new Thickness(0, 16, 0, 28);
+        _loadMoreButton.Margin = new Thickness(0, 8, 0, 16);
         _loadMoreButton.IsVisible = false;
-        pageStack.Children.Add(_loadMoreButton);
+        Grid.SetRow(_loadMoreButton, 2);
+        rootGrid.Children.Add(_loadMoreButton);
 
-        rootGrid.Children.Add(scroll);
         Content = rootGrid;
         DetachedFromVisualTree += (_, _) => Unsubscribe();
     }
@@ -266,7 +291,7 @@ public sealed class CollectionPage : UserControl
         {
             var index = _tracks.Count;
             _tracks.Add(track);
-            _tracksHost.Children.Add(Ui.TrackRow(track, index, PlayFromAsync, _item?.CanEdit == true));
+            _rowItems.Add(new TrackRowData(track, index, PlayFromAsync, _item?.CanEdit == true));
         }
     }
 
@@ -277,9 +302,9 @@ public sealed class CollectionPage : UserControl
             if (!_tracks.Any(t => t.VideoId == videoId)) return;
 
             _tracks.RemoveAll(t => t.VideoId == videoId);
-            _tracksHost.Children.Clear();
+            _rowItems.Clear();
             for (var i = 0; i < _tracks.Count; i++)
-                _tracksHost.Children.Add(Ui.TrackRow(_tracks[i], i, PlayFromAsync, _item?.CanEdit == true));
+                _rowItems.Add(new TrackRowData(_tracks[i], i, PlayFromAsync, _item?.CanEdit == true));
 
             if (_tracks.Count == 0)
             {

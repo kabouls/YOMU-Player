@@ -480,14 +480,14 @@ public static class AppServices
     // costs a reload when the normal window returns, but keeps the mini player at its floor.
     public static void TrimForLite()
     {
-        PageCache.Clear();
-        SearchCache.Clear();
-        CollectionCache.Clear();
-        CollectionPageCache.Clear();
-        ForYouCache.Clear();
-        ExtrasCache.Clear();
-        LyricsCache.Clear();
-        RelatedCache.Clear();
+        lock (PageCache) PageCache.Clear();
+        lock (SearchCache) SearchCache.Clear();
+        lock (CollectionCache) CollectionCache.Clear();
+        lock (CollectionPageCache) CollectionPageCache.Clear();
+        ClearForYouCache();
+        lock (ExtrasCache) ExtrasCache.Clear();
+        lock (LyricsCache) LyricsCache.Clear();
+        lock (RelatedCache) RelatedCache.Clear();
     }
 
     public static IReadOnlyList<Track> FilterDisliked(IEnumerable<Track> tracks)
@@ -978,24 +978,36 @@ public static class AppServices
     public static async Task<BrowsePage> GetBrowseAsync(string browseId, string? browseParams)
     {
         var key = browseId + "|" + browseParams;
-        if (PageCache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(5))
-            return hit.Page;
+        lock (PageCache)
+        {
+            if (PageCache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(5))
+                return hit.Page;
+        }
 
         var page = await Yt.BrowseAsync(browseId, browseParams);
         page = FilterDislikedPage(page);
-        PageCache[key] = (DateTime.UtcNow, page);
-        TrimPageCache();
+        lock (PageCache)
+        {
+            PageCache[key] = (DateTime.UtcNow, page);
+            TrimPageCache();
+        }
         return page;
     }
 
     public static async Task<BrowsePage> GetArtistAsync(string channelId, string? name)
     {
         var key = "artist|" + channelId;
-        if (PageCache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(5))
-            return hit.Page;
+        lock (PageCache)
+        {
+            if (PageCache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(5))
+                return hit.Page;
+        }
         var page = FilterDislikedPage(await Yt.ArtistAsync(channelId, name));
-        PageCache[key] = (DateTime.UtcNow, page);
-        TrimPageCache();
+        lock (PageCache)
+        {
+            PageCache[key] = (DateTime.UtcNow, page);
+            TrimPageCache();
+        }
         return page;
     }
 
@@ -1021,20 +1033,26 @@ public static class AppServices
 
     private static void TrimPageCache()
     {
+        lock (PageCache)
+        {
         if (PageCache.Count <= MaxPageCache) return;
         foreach (var key in PageCache.OrderBy(kv => kv.Value.At)
                      .Take(PageCache.Count - MaxPageCache)
                      .Select(kv => kv.Key).ToList())
             PageCache.Remove(key);
+        }
     }
 
     private static void TrimCollectionCache()
     {
+        lock (CollectionCache)
+        {
         if (CollectionCache.Count <= MaxCollectionCache) return;
         foreach (var key in CollectionCache.OrderBy(kv => kv.Value.At)
                      .Take(CollectionCache.Count - MaxCollectionCache)
                      .Select(kv => kv.Key).ToList())
             CollectionCache.Remove(key);
+        }
     }
 
     public sealed record CollectionData(IReadOnlyList<Track> Tracks, string? Title, string? ThumbnailUrl);
@@ -1218,8 +1236,11 @@ public static class AppServices
     public static async Task<CollectionData> LoadCollectionAsync(MediaItem item)
     {
         var cacheKey = item.PlaylistId + "|" + item.BrowseId;
-        if (CollectionCache.TryGetValue(cacheKey, out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(5))
-            return cached.Data;
+        lock (CollectionCache)
+        {
+            if (CollectionCache.TryGetValue(cacheKey, out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(5))
+                return cached.Data;
+        }
 
         // Signed-in playlists come from the official Data API. InnerTube rejects OAuth tokens, so only signed-out
         // or public playlists use the anonymous queue/browse fallback below.
@@ -1230,8 +1251,11 @@ public static class AppServices
                 var liked = await Data.GetLikedMusicAsync(await LibraryTokenAsync());
                 var likedData = new CollectionData(liked, item.Title,
                     item.ThumbnailUrl ?? liked.FirstOrDefault()?.ThumbnailUrl);
-                CollectionCache[cacheKey] = (DateTime.UtcNow, likedData);
-                TrimCollectionCache();
+                lock (CollectionCache)
+                {
+                    CollectionCache[cacheKey] = (DateTime.UtcNow, likedData);
+                    TrimCollectionCache();
+                }
                 return likedData;
             }
 
@@ -1240,8 +1264,11 @@ public static class AppServices
                 var dataTracks = await Data.GetPlaylistTracksAsync(await LibraryTokenAsync(), libraryId);
                 var data = new CollectionData(dataTracks, item.Title,
                     item.ThumbnailUrl ?? dataTracks.FirstOrDefault()?.ThumbnailUrl);
-                CollectionCache[cacheKey] = (DateTime.UtcNow, data);
-                TrimCollectionCache();
+                lock (CollectionCache)
+                {
+                    CollectionCache[cacheKey] = (DateTime.UtcNow, data);
+                    TrimCollectionCache();
+                }
                 return data;
             }
             catch
@@ -1271,8 +1298,11 @@ public static class AppServices
         var result = new CollectionData(tracks, page?.Title, page?.ThumbnailUrl);
         if (tracks.Count > 0)
         {
-            CollectionCache[cacheKey] = (DateTime.UtcNow, result);
-            TrimCollectionCache();
+            lock (CollectionCache)
+            {
+                CollectionCache[cacheKey] = (DateTime.UtcNow, result);
+                TrimCollectionCache();
+            }
         }
         return result;
     }
