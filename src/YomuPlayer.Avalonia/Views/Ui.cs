@@ -538,7 +538,7 @@ public static class Ui
     }
 
     public static Control QueueRow(Track track, int orderIndex, bool isCurrent, Func<int, Task> play,
-        bool isPlayed = false, Action<ContextMenu>? customizeMenu = null)
+        bool isPlayed = false, Action<ContextMenu>? customizeMenu = null, Action<int, int>? onReorder = null)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
@@ -577,10 +577,113 @@ public static class Ui
         var menu = ContextMenus.Build(ContextMenus.FromTrack(track));
         if (customizeMenu is not null) customizeMenu(menu);
         row.ContextMenu = menu;
+        // The order index rides along for drag-reorder target computation (see PlayerPage).
+        row.Tag = orderIndex;
+
+        // A plain click plays on release; dragging the row vertically past a small threshold
+        // turns into a reorder drag instead (the playing row cannot be dragged).
+        var canDrag = onReorder is not null && !isCurrent;
+        var pressed = false;
+        var dragging = false;
+        var startY = 0.0;
+        Control? highlighted = null;
+
+        void ClearDragVisuals()
+        {
+            row.RenderTransform = null;
+            row.Opacity = 1.0;
+            row.ZIndex = 0;
+            if (highlighted is not null)
+            {
+                highlighted.Opacity = 1.0;
+                highlighted = null;
+            }
+        }
+
+        int OrderIndexOf(Control control) => control.Tag is int i ? i : orderIndex;
+
+        // Visible insertion index (among siblings, dragged row excluded) for a pointer Y in
+        // parent coordinates, or -1 when the parent/layout is unavailable.
+        bool TryInsertionIndex(double parentY, out int visibleIndex, out int toOrderIndex)
+        {
+            visibleIndex = -1;
+            toOrderIndex = -1;
+            if (row.Parent is not Panel panel) return false;
+            var siblings = panel.Children.Where(c => c != row).ToList();
+            if (siblings.Count == 0) return false;
+            visibleIndex = 0;
+            foreach (var sib in siblings)
+            {
+                if (sib.Bounds.Y + sib.Bounds.Height / 2 < parentY) visibleIndex++;
+                else break;
+            }
+            toOrderIndex = visibleIndex < siblings.Count
+                ? OrderIndexOf(siblings[visibleIndex])
+                : OrderIndexOf(siblings[^1]);
+            return true;
+        }
+
+        // Positions are tracked in parent coordinates: measuring inside the row itself would
+        // be corrupted by the row's own drag transform.
+        double ParentY(PointerEventArgs e) =>
+            row.Parent is Visual parent ? e.GetPosition(parent).Y : e.GetPosition(row).Y;
+
         row.PointerPressed += (_, e) =>
         {
-            if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed)
+            if (!e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) return;
+            pressed = true;
+            dragging = false;
+            startY = ParentY(e);
+            e.Pointer.Capture(row);
+        };
+        row.PointerMoved += (_, e) =>
+        {
+            if (!pressed || !canDrag) return;
+            var dy = ParentY(e) - startY;
+            if (!dragging && Math.Abs(dy) < 6) return;
+            dragging = true;
+            row.RenderTransform = new TranslateTransform(0, dy);
+            row.Opacity = 0.85;
+            row.ZIndex = 1;
+
+            var centerY = row.Bounds.Y + dy + row.Bounds.Height / 2;
+            if (TryInsertionIndex(centerY, out var visibleIndex, out int _ignoredOrder))
+            {
+                Control? target = null;
+                if (row.Parent is Panel panel)
+                {
+                    var siblings = panel.Children.Where(c => c != row).ToList();
+                    if (visibleIndex < siblings.Count) target = siblings[visibleIndex];
+                }
+                if (highlighted is not null && highlighted != target) highlighted.Opacity = 1.0;
+                highlighted = target;
+                if (highlighted is not null) highlighted.Opacity = 0.45;
+            }
+        };
+        row.PointerReleased += (_, e) =>
+        {
+            if (!pressed) return;
+            pressed = false;
+            if (dragging)
+            {
+                dragging = false;
+                var dy = ParentY(e) - startY;
+                var centerY = row.Bounds.Y + dy + row.Bounds.Height / 2;
+                var hasTarget = TryInsertionIndex(centerY, out int _ignoredIndex, out var toOrderIndex);
+                ClearDragVisuals();
+                if (hasTarget) onReorder!(orderIndex, toOrderIndex);
+            }
+            else
+            {
                 Fire(() => play(orderIndex));
+            }
+            e.Pointer.Capture(null);
+        };
+        row.PointerCaptureLost += (_, _) =>
+        {
+            pressed = false;
+            dragging = false;
+            ClearDragVisuals();
         };
         return row;
     }

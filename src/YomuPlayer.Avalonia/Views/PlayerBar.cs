@@ -57,6 +57,17 @@ public sealed class PlayerBar : UserControl
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool _isNarrow;
 
+    // Sleep timer: wall-clock deadline; in the last 10 seconds the volume fades to zero,
+    // then playback pauses and the volume is restored.
+    private static readonly int[] SleepOptionsMinutes = { 0, 5, 10, 15, 30, 45, 60 };
+    private int _sleepMinutes;
+    private DateTime? _sleepEndsAt;
+    private bool _sleepFading;
+    private int _sleepFadeFromVolume;
+    private DateTime _sleepFadeEndsAt;
+    private Button? _settingsButton;
+    private TextBlock? _sleepStatusText;
+
     public PlayerBar()
     {
 
@@ -279,7 +290,7 @@ public sealed class PlayerBar : UserControl
         _repeatButton.Click += (_, _) => CycleRepeat();
         extras.Children.Add(_repeatButton);
 
-        var settingsButton = Ui.IconButton("settings", () => ShowSettingsFlyout(), tooltip: "Playback settings");
+        var settingsButton = _settingsButton = Ui.IconButton("settings", () => ShowSettingsFlyout(), tooltip: "Playback settings");
         extras.Children.Add(settingsButton);
 
         _togglePlayerIcon = Icons.Create("expand_less", 22);
@@ -486,6 +497,8 @@ public sealed class PlayerBar : UserControl
     // Polled: LibVLC reports state changes late, so the bar reads the player directly.
     private void Tick()
     {
+        UpdateSleepTimer();
+
         if (!_active)
         {
             Ticked?.Invoke();
@@ -604,8 +617,110 @@ public sealed class PlayerBar : UserControl
         };
         panel.Children.Add(autoplay);
 
+        panel.Children.Add(new Border { Height = 1, Background = Ui.Brush(0xFF, 0x2A, 0x2A, 0x2A) });
+        panel.Children.Add(Ui.Text("Sleep timer", weight: FontWeight.SemiBold));
+
+        var sleepLabels = SleepOptionsMinutes.Select(m => m == 0 ? "Off" : $"{m} minutes").ToArray();
+        var sleepBox = new ComboBox
+        {
+            ItemsSource = sleepLabels,
+            SelectedIndex = Math.Max(0, Array.IndexOf(SleepOptionsMinutes, _sleepMinutes)),
+            Foreground = Ui.White,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        sleepBox.SelectionChanged += (_, _) =>
+        {
+            if (!_initialized || sleepBox.SelectedIndex < 0) return;
+            SetSleepTimer(SleepOptionsMinutes[sleepBox.SelectedIndex]);
+        };
+        panel.Children.Add(sleepBox);
+
+        _sleepStatusText = Ui.Secondary(SleepStatusText());
+        panel.Children.Add(_sleepStatusText);
+
+        var notify = new CheckBox
+        {
+            Content = "Notify on track change",
+            IsChecked = AppSettings.Current.NotifyOnTrackChange,
+            Foreground = Ui.White
+        };
+        notify.IsCheckedChanged += (_, _) =>
+        {
+            if (!_initialized) return;
+            AppSettings.Current.NotifyOnTrackChange = notify.IsChecked == true;
+            AppSettings.Save();
+        };
+        panel.Children.Add(notify);
+
         var flyout = new Flyout { Content = panel };
+        flyout.Closed += (_, _) => _sleepStatusText = null;
         flyout.ShowAt(_togglePlayerButton);
+    }
+
+    private void SetSleepTimer(int minutes)
+    {
+        _sleepMinutes = minutes;
+        CancelSleepFade(restoreVolume: true);
+        _sleepEndsAt = minutes > 0 ? DateTime.UtcNow.AddMinutes(minutes) : null;
+        RefreshSleepStatus();
+    }
+
+    private void CancelSleepFade(bool restoreVolume)
+    {
+        if (!_sleepFading) return;
+        _sleepFading = false;
+        if (restoreVolume) _player.Volume = _sleepFadeFromVolume;
+    }
+
+    private string SleepStatusText()
+    {
+        if (_sleepFading) return "Fading out\u2026";
+        if (_sleepEndsAt is { } end)
+        {
+            var left = end - DateTime.UtcNow;
+            if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+            return $"Stops in {(int)left.TotalMinutes}:{left.Seconds:00}";
+        }
+        return "Playback keeps playing";
+    }
+
+    private void RefreshSleepStatus()
+    {
+        if (_sleepStatusText is not null) _sleepStatusText.Text = SleepStatusText();
+        if (_settingsButton is not null)
+            ToolTip.SetTip(_settingsButton,
+                _sleepEndsAt is not null || _sleepFading ? $"Sleep timer: {SleepStatusText()}" : "Playback settings");
+    }
+
+    private void UpdateSleepTimer()
+    {
+        if (_sleepEndsAt is null && !_sleepFading) return;
+
+        var now = DateTime.UtcNow;
+        if (_sleepFading)
+        {
+            var remaining = _sleepFadeEndsAt - now;
+            if (remaining <= TimeSpan.Zero)
+            {
+                if (_player.IsPlaying) _player.TogglePause();
+                CancelSleepFade(restoreVolume: true);
+                _sleepEndsAt = null;
+                _sleepMinutes = 0;
+            }
+            else
+            {
+                _player.Volume = (int)Math.Round(_sleepFadeFromVolume * (remaining.TotalSeconds / 10.0));
+            }
+        }
+        else if (_sleepEndsAt is { } end && now >= end)
+        {
+            _sleepFadeFromVolume = _player.Volume;
+            _sleepFading = true;
+            _sleepFadeEndsAt = now.AddSeconds(10);
+            _player.Volume = _sleepFadeFromVolume; // anchor the fade at the current level
+        }
+
+        RefreshSleepStatus();
     }
 
     private void SyncVolume(int volume)

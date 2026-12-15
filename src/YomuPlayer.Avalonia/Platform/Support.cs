@@ -31,6 +31,7 @@ public sealed class AppSettings
     public int Volume { get; set; } = 70;
     public int Quality { get; set; } = 1; // 0 High, 1 Balanced, 2 Data saver
     public bool Autoplay { get; set; } = true;
+    public bool NotifyOnTrackChange { get; set; }
     public string? LastSeenVersion { get; set; }
 
     // "auto" uses the system region, "worldwide" omits the InnerTube country hint,

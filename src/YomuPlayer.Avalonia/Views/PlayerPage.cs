@@ -102,6 +102,7 @@ public sealed class PlayerPage : UserControl
         tabs.Children.Add(_queueTabButton);
         tabs.Children.Add(_lyricsTabButton);
         tabs.Children.Add(Ui.Button("Save queue", () => Ui.Fire(SaveQueueAsync), tooltip: "Save queue to a playlist"));
+        tabs.Children.Add(Ui.Button("Clear queue", () => _player.ClearUpcoming(), tooltip: "Remove everything after the playing track"));
         _rightPane.Children.Add(tabs);
 
         // Queue panel
@@ -272,6 +273,7 @@ public sealed class PlayerPage : UserControl
             var vmEntry = entry;
             _queueRowsHost.Children.Add(Ui.QueueRow(vmEntry.Track, vmEntry.OrderIndex, vmEntry.IsCurrent,
                 PlayAtAsync, isPlayed: vmEntry.OrderIndex < _player.Queue.Position,
+                onReorder: (from, to) => _player.Queue.MoveOrderTo(from, to),
                 customizeMenu: menu =>
                 {
                     menu.Items.Add(new Separator());

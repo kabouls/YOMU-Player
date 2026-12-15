@@ -56,6 +56,8 @@ public sealed partial class MainWindow : Window
 
     private readonly PlayerBar _bar;
     private readonly MprisService _mpris;
+    private readonly TrackNotifier _trackNotifier;
+    private readonly GlobalShortcutsService _globalShortcuts;
 
     private PageRequest? _currentRequest;
     private readonly Stack<PageRequest> _backStack = new();
@@ -371,6 +373,8 @@ public sealed partial class MainWindow : Window
             Dispatcher.UIThread.Post(() => ShowUpdateChip(info));
 
         _mpris = new MprisService(AppServices.Player);
+        _trackNotifier = new TrackNotifier(AppServices.Player);
+        _globalShortcuts = new GlobalShortcutsService(AppServices.Player);
 
         ApplyWindowState();
         _initialized = true;
@@ -385,6 +389,8 @@ public sealed partial class MainWindow : Window
             SaveWindowState();
             MemoryTrimmer.Stop();
             _mpris?.Dispose();
+            _trackNotifier?.Dispose();
+            _globalShortcuts?.Dispose();
             AppServices.Shutdown();
             SingleInstance.Release();
             if (ReferenceEquals(MainWindowInstance.Current, this)) MainWindowInstance.Current = null;
