@@ -56,8 +56,11 @@ public sealed class PlayerService : IDisposable
     // Supplies "more like this" tracks. Used for song radio on click and for endless playback when the queue runs out.
     public Func<Track, Task<IReadOnlyList<Track>>>? RadioProvider { get; set; }
 
-    // Final gate for every radio-generated queue insertion. A dislike can arrive while the radio request
-    // is in flight, so filtering only the provider response is not enough.
+    // Gate for automatic playback: returns true for tracks that must never play on their own
+    // (disliked/blocked). Applied to radio insertions, Play-next/Add-to-queue insertions, and every
+    // automatic advance in PlayCurrentAsync. Explicit plays (queue start track, clicked rows,
+    // Previous) bypass it - the user specifically asked for that track. A dislike can arrive while
+    // a radio request is in flight, so filtering only the provider response is not enough.
     public Func<Track, bool>? TrackFilter { get; set; }
 
     // Supplies the queue's display title ("Playing from ...") after a radio response has been parsed.
@@ -102,7 +105,9 @@ public sealed class PlayerService : IDisposable
     {
         Queue.Set(tracks, startIndex);
         _failStreak = 0;
-        return PlayCurrentAsync();
+        // Setting a queue is an explicit play of its start track, so the start track bypasses
+        // the automatic-play filter; everything after it is still filtered on auto-advance.
+        return PlayCurrentAsync(bypassFilter: true);
     }
 
     public async Task PlayTrackWithRadioAsync(Track track)
@@ -145,15 +150,17 @@ public sealed class PlayerService : IDisposable
         });
     }
 
+    // Explicit jumps (clicked a row in a list/queue) bypass the automatic-play filter:
+    // the user specifically asked for that track.
     public async Task PlayIndexAsync(int trackIndex)
     {
-        if (Queue.MoveTo(trackIndex)) await PlayCurrentAsync();
+        if (Queue.MoveTo(trackIndex)) await PlayCurrentAsync(bypassFilter: true);
     }
 
     // The queue list works in play order (which shuffle changes), so it uses this instead of PlayIndexAsync.
     public async Task PlayOrderIndexAsync(int orderIndex)
     {
-        if (Queue.MoveToOrder(orderIndex)) await PlayCurrentAsync();
+        if (Queue.MoveToOrder(orderIndex)) await PlayCurrentAsync(bypassFilter: true);
     }
 
     public async Task NextAsync()
@@ -192,7 +199,8 @@ public sealed class PlayerService : IDisposable
             _player.Seek(TimeSpan.Zero);
             return;
         }
-        await PlayCurrentAsync();
+        // Pressing Previous is explicit navigation to that track, so it bypasses the filter.
+        await PlayCurrentAsync(bypassFilter: true);
     }
 
     public void TogglePause()
@@ -237,8 +245,12 @@ public sealed class PlayerService : IDisposable
     public async Task AddNextAsync(IReadOnlyList<Track> tracks)
     {
         if (tracks.Count == 0) return;
+        // From idle this is an explicit play; while something is playing the inserted tracks will
+        // be reached automatically, so filtered (disliked/blocked) tracks are not inserted at all.
         if (Queue.Current is null) { await PlayQueueAsync(tracks); return; }
-        Queue.InsertAfterCurrent(tracks);
+        var filtered = FilterGenerated(tracks);
+        if (filtered.Count == 0) return;
+        Queue.InsertAfterCurrent(filtered);
         _ = PrefetchNextAsync();
     }
 
@@ -246,7 +258,9 @@ public sealed class PlayerService : IDisposable
     {
         if (tracks.Count == 0) return;
         if (Queue.Current is null) { await PlayQueueAsync(tracks); return; }
-        Queue.AppendRange(tracks);
+        var filtered = FilterGenerated(tracks);
+        if (filtered.Count == 0) return;
+        Queue.AppendRange(filtered);
     }
 
     private IReadOnlyList<Track> FilterGenerated(IEnumerable<Track> tracks)
@@ -255,16 +269,52 @@ public sealed class PlayerService : IDisposable
         return TrackFilter is null ? list : list.Where(t => !TrackFilter(t)).ToList();
     }
 
-    private async Task PlayCurrentAsync(TimeSpan? resumeAt = null, bool isRetry = false)
+    private void StopPlayback()
+    {
+        _loading = false;
+        _player.Stop();
+        TrackChanged?.Invoke(null);
+        StateChanged?.Invoke();
+    }
+
+    // bypassFilter is set only for explicit plays (a queue's start track, a clicked row, Previous).
+    // Every automatic advance (track ended, Next, failure skip, repeat wrap) goes through the
+    // filter loop below: a disliked/blocked track must never start playing on its own, no matter
+    // how it got into the queue. Filtered tracks are skipped over (extending from radio when the
+    // queue runs out) until a playable one is found or everything remaining is filtered.
+    private async Task PlayCurrentAsync(TimeSpan? resumeAt = null, bool isRetry = false, bool bypassFilter = false)
     {
         var track = Queue.Current;
         if (track is null)
         {
-            _loading = false;
-            _player.Stop();
-            TrackChanged?.Invoke(null);
-            StateChanged?.Invoke();
+            StopPlayback();
             return;
+        }
+
+        if (!bypassFilter && !isRetry && TrackFilter is { } autoFilter)
+        {
+            var skipped = new HashSet<string>(StringComparer.Ordinal);
+            while (autoFilter(track))
+            {
+                if (!skipped.Add(track.VideoId))
+                {
+                    // Wrapped all the way around (repeat-all): nothing playable left.
+                    StopPlayback();
+                    return;
+                }
+
+                if (!Queue.MoveNext())
+                {
+                    await ExtendFromRadioAsync();
+                    if (!Queue.MoveNext())
+                    {
+                        StopPlayback();
+                        return;
+                    }
+                }
+
+                track = Queue.Current!;
+            }
         }
 
         RememberStart(track);

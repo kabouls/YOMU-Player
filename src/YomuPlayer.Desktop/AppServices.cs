@@ -368,6 +368,7 @@ public static class AppServices
         {
             var rating = await Data.GetVideoRatingAsync(await LibraryTokenAsync(), track.VideoId, ct);
             RatingCache[track.VideoId] = (rating, DateTime.UtcNow);
+            if (rating == TrackRating.Dislike) RememberDisliked(track.VideoId);
             return rating;
         }
         catch (OperationCanceledException)
@@ -402,6 +403,8 @@ public static class AppServices
         lock (CollectionPageCache) CollectionPageCache.Clear();
         lock (PageCache) PageCache.Clear();
         Player.Queue.RemoveUpcomingWhere(t => IsDisliked(t.VideoId));
+        if (rating == TrackRating.Dislike && Player.Queue.Current?.VideoId != track.VideoId)
+            Player.Queue.RemoveVideoExceptCurrent(track.VideoId);
         RatingChanged?.Invoke(track.VideoId, rating);
         LikedMusicChanged?.Invoke();
 
@@ -439,7 +442,38 @@ public static class AppServices
 
     public static bool IsDisliked(string videoId)
     {
+        // A fresh server rating of "dislike" (e.g. thumbs-downed on another device, learned via
+        // GetTrackRatingAsync) counts even before it is merged into the local set below.
+        if (RatingCache.TryGetValue(videoId, out var hit)
+            && hit.Rating == TrackRating.Dislike
+            && DateTime.UtcNow - hit.At < RatingTtl)
+            return true;
+
         lock (DislikedGate) return Disliked.Contains(videoId);
+    }
+
+    private static HashSet<string> DislikedSnapshot()
+    {
+        HashSet<string> set;
+        lock (DislikedGate) set = new HashSet<string>(Disliked, StringComparer.Ordinal);
+        var now = DateTime.UtcNow;
+        foreach (var (id, hit) in RatingCache)
+            if (hit.Rating == TrackRating.Dislike && now - hit.At < RatingTtl)
+                set.Add(id);
+        return set;
+    }
+
+    // Persists a dislike learned from the server (made on another device) into the local filter set
+    // and drops its other queue copies. A currently playing copy is kept until the next advance;
+    // PlayerService's automatic-play filter then prevents it from coming back.
+    private static void RememberDisliked(string videoId)
+    {
+        lock (DislikedGate)
+        {
+            if (!Disliked.Add(videoId)) return;
+            SaveDislikedLocked();
+        }
+        Player.Queue.RemoveVideoExceptCurrent(videoId);
     }
 
     // Lite mode does not need browse/search/lyrics content in memory. Dropping the caches here
@@ -458,15 +492,13 @@ public static class AppServices
 
     public static IReadOnlyList<Track> FilterDisliked(IEnumerable<Track> tracks)
     {
-        HashSet<string> disliked;
-        lock (DislikedGate) disliked = new HashSet<string>(Disliked, StringComparer.Ordinal);
+        var disliked = DislikedSnapshot();
         return tracks.Where(t => !disliked.Contains(t.VideoId)).ToList();
     }
 
     private static IReadOnlyList<Track> FilterRadio(IEnumerable<Track> tracks)
     {
-        HashSet<string> disliked;
-        lock (DislikedGate) disliked = new HashSet<string>(Disliked, StringComparer.Ordinal);
+        var disliked = DislikedSnapshot();
         return tracks
             .Where(t => !disliked.Contains(t.VideoId) && !NotInterested.IsBlocked(t.VideoId))
             .ToList();
@@ -969,8 +1001,7 @@ public static class AppServices
 
     private static BrowsePage FilterDislikedPage(BrowsePage page)
     {
-        HashSet<string> disliked;
-        lock (DislikedGate) disliked = new HashSet<string>(Disliked, StringComparer.Ordinal);
+        var disliked = DislikedSnapshot();
 
         return page with
         {
@@ -1128,7 +1159,18 @@ public static class AppServices
                         detail += $"\nFrom a playlist of {tracks.Count} songs; it will play from this song.";
                     if (confirm && !await ConfirmAsync(new LinkPreview(MediaKind.Song, first.Title, detail, first.ThumbnailUrl, "Play")))
                         return false;
-                    await Player.PlayQueueAsync(tracks, start);
+                    // Keep the linked song itself (explicit open), filter disliked/blocked tracks
+                    // from the rest of the queue so they cannot auto-play afterwards.
+                    var queueTracks = new List<Track>(tracks.Count);
+                    var newStart = -1;
+                    for (var i = 0; i < tracks.Count; i++)
+                    {
+                        var t = tracks[i];
+                        if (i != start && (IsDisliked(t.VideoId) || NotInterested.IsBlocked(t.VideoId))) continue;
+                        if (i == start) newStart = queueTracks.Count;
+                        queueTracks.Add(t);
+                    }
+                    await Player.PlayQueueAsync(queueTracks, newStart);
                     Player.Queue.SourceTitle = Yt.TryGetCachedExtras(target.Id)?.QueueTitle
                                                ?? first.Title + " Radio";
                     return true;
@@ -1238,14 +1280,25 @@ public static class AppServices
     public static async Task PlayCollectionAsync(
         IReadOnlyList<Track> tracks, int startIndex, bool? shuffle, string? sourceTitle = null)
     {
-        // Disliked tracks are excluded from generated/collection playback. Explicit search play
-        // goes through PlayExplicitAsync instead and remains available.
-        tracks = FilterDisliked(tracks);
         if (tracks.Count == 0) return;
+        // Everything except the explicitly clicked track is filtered: a disliked song may play when
+        // the user clicks it directly, but must never follow automatically in the queue.
+        // Explicit search play goes through PlayExplicitAsync instead and remains available.
+        var clamped = Math.Clamp(startIndex, 0, tracks.Count - 1);
+        var filtered = new List<Track>(tracks.Count);
+        var newStart = -1;
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            var t = tracks[i];
+            if (i != clamped && (IsDisliked(t.VideoId) || NotInterested.IsBlocked(t.VideoId))) continue;
+            if (i == clamped) newStart = filtered.Count;
+            filtered.Add(t);
+        }
+        if (filtered.Count == 0) return;
         RequestPlayer(PlayerTab.Queue);
         if (shuffle is { } sh) Player.Queue.Shuffle = sh;
         if (!string.IsNullOrWhiteSpace(sourceTitle)) Player.Queue.SourceTitle = sourceTitle;
-        await Player.PlayQueueAsync(tracks, Math.Clamp(startIndex, 0, tracks.Count - 1));
+        await Player.PlayQueueAsync(filtered, newStart);
     }
 
     private static async Task<IReadOnlyList<Track>> Safe(Func<Task<IReadOnlyList<Track>>> load)
