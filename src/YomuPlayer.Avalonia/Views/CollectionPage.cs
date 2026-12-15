@@ -144,8 +144,9 @@ public sealed class CollectionPage : UserControl
         {
             ItemsSource = _rowItems,
             ItemsPanel = new global::Avalonia.Controls.Templates.FuncTemplate<Panel>(() => new VirtualizingStackPanel()),
+            // Null data arrives while containers are being recycled after a scroll.
             ItemTemplate = new global::Avalonia.Controls.Templates.FuncDataTemplate<TrackRowData>(
-                (data, _) => Ui.TrackRow(data.Track, data.Index, data.Play, data.CanEdit)),
+                (data, _) => data is null ? new Border() : Ui.TrackRow(data.Track, data.Index, data.Play, data.CanEdit)),
             Margin = new Thickness(20, 0, 20, 0)
         };
         var scroll = new ScrollViewer

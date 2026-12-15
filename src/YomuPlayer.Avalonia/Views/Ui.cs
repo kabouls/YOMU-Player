@@ -240,6 +240,8 @@ public static class Ui
 
     public static Control Card(MediaItem item)
     {
+        // Virtualizing panels re-invoke data templates with null data while clearing containers.
+        if (item is null) return new Border();
         var radius = item.Kind == MediaKind.Artist ? 80 : 8;
         var playOverlay = new Grid { IsVisible = item.IsTrack, Opacity = 0 };
         playOverlay.Children.Add(new Border
@@ -631,8 +633,11 @@ public static class Ui
                 {
                     ItemsSource = shelf.Items,
                     ItemsPanel = new global::Avalonia.Controls.Templates.FuncTemplate<Panel>(() => new VirtualizingStackPanel { Orientation = Orientation.Horizontal }),
+                    // Null data arrives while containers are being recycled after a scroll.
                     ItemTemplate = new global::Avalonia.Controls.Templates.FuncDataTemplate<MediaItem>(
-                        (item, _) => new Border { Margin = new Thickness(0, 0, 4, 0), Child = Card(item) })
+                        (item, _) => item is null
+                            ? new Border()
+                            : new Border { Margin = new Thickness(0, 0, 4, 0), Child = Card(item) })
                 };
                 var scroller = new ScrollViewer
                 {
