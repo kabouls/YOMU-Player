@@ -62,6 +62,11 @@ public sealed class GoogleAuth
     // Raised when sign-in state or profile changes (possibly from a background thread).
     public event Action? Changed;
 
+    // Set by the UI before SignInAsync: invoked with the authorization URL once the browser-open
+    // attempt has been made, so the UI can show the link and copy it to the clipboard as a fallback
+    // for openers that silently do nothing.
+    public Action<string>? BrowserOpening;
+
     public bool HasClient => _state.HasClient;
     public bool IsSignedIn => _state.IsSignedIn;
     public string? Name => _state.Name;
@@ -132,7 +137,11 @@ public sealed class GoogleAuth
                 "code_challenge_method=S256"
             });
 
-            SingleInstance.OpenExternal(url);
+            var opened = SingleInstance.OpenExternal(url);
+            try { BrowserOpening?.Invoke(url); } catch { /* UI feedback is best effort */ }
+            if (!opened)
+                throw new InvalidOperationException(
+                    "Could not open the default browser. Paste this link into your browser to sign in:\n" + url);
 
             string code;
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))

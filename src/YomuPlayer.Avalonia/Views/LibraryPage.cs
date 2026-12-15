@@ -298,6 +298,19 @@ public sealed class LibraryPage : UserControl
         var cts = _signInCts = new CancellationTokenSource();
         SetBusy(true, "Opening your default browser…");
 
+        // If the browser doesn't appear (some opener setups silently do nothing), the link is on
+        // the clipboard and named in the status line so it can be pasted into any browser manually;
+        // the loopback listener accepts the redirect either way.
+        auth.BrowserOpening = authUrl =>
+        {
+            _signInStatus.Text = "Waiting for your browser… If no tab opened, the sign-in link was copied to your clipboard — paste it into your browser.";
+            Ui.Fire(async () =>
+            {
+                if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+                    await clipboard.SetTextAsync(authUrl);
+            });
+        };
+
         try
         {
             await auth.SignInAsync(cts.Token);
@@ -317,6 +330,7 @@ public sealed class LibraryPage : UserControl
             if (_signInCts == cts)
             {
                 _signInCts = null;
+                auth.BrowserOpening = null;
                 SetBusy(false, _signInStatus.Text ?? "");
             }
         }

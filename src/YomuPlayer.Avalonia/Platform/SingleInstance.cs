@@ -150,22 +150,59 @@ public static class SingleInstance
         try { File.Delete(SocketPath); } catch { }
     }
 
-    // Opens a URL with the desktop's default handler (xdg-open under the freedesktop spec).
-    public static void OpenExternal(string url)
+    // Opens a URL with the desktop's default handler, trying fallbacks in order. Returns true when an
+    // opener accepted the URL (exit 0, or still running = browser launching in the foreground).
+    // Every attempt is logged: xdg-open can exit 0 without opening anything (e.g. Flatpak portal
+    // hiccups), and the log is the only evidence of which opener actually worked.
+    public static bool OpenExternal(string url)
     {
-        try
+        foreach (var (file, args) in Openers(url))
         {
-            var psi = new ProcessStartInfo("xdg-open", url)
+            try
             {
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            Process.Start(psi);
+                var psi = new ProcessStartInfo(file)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                foreach (var arg in args) psi.ArgumentList.Add(arg);
+
+                using var process = Process.Start(psi);
+                if (process is null) continue;
+
+                if (process.WaitForExit(2500))
+                {
+                    Log.Write($"open {file}: exited {process.ExitCode}");
+                    if (process.ExitCode == 0) return true;
+                    continue;
+                }
+
+                Log.Write($"open {file}: still running after 2.5s (treating as launched)");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.Write($"open {file} failed: {e.Message}");
+            }
         }
-        catch (Exception e)
-        {
-            Log.Write("xdg-open failed: " + e.Message);
-            AppServices.ReportError("Could not open the link with xdg-open.");
-        }
+
+        AppServices.ReportError("Could not open the link with your default browser.");
+        return false;
+    }
+
+    private static IEnumerable<(string File, string[] Args)> Openers(string url)
+    {
+        yield return ("xdg-open", new[] { url });
+        yield return ("gio", new[] { "open", url });
+
+        var browser = Environment.GetEnvironmentVariable("BROWSER");
+        if (!string.IsNullOrWhiteSpace(browser))
+            yield return (browser.Trim(), new[] { url });
+
+        yield return ("flatpak", new[] { "run", "org.mozilla.firefox", url });
+        yield return ("flatpak", new[] { "run", "com.google.Chrome", url });
+        yield return ("firefox", new[] { url });
+        yield return ("google-chrome", new[] { url });
+        yield return ("chromium", new[] { url });
     }
 }
