@@ -150,6 +150,34 @@ jobs:
             dist/release-stable.json
             dist/stable.json
 
+      - name: Upload stable Pages manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-pages-manifests
+          path: public
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download stable Pages manifests
+        uses: actions/download-artifact@v4
+        with:
+          name: stable-pages-manifests
+          path: public
+
+      - name: Build Jekyll site
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: docs/marketing/site-draft
+          destination: site-output
+
+      - name: Merge site into Pages artifact
+        shell: bash
+        run: cp -a site-output/. public/
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
@@ -160,7 +188,7 @@ jobs:
           path: public
 
   deploy:
-    needs: build
+    needs: pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages

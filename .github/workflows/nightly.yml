@@ -113,6 +113,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Checkout Pages source from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: pages-source
+
       - uses: actions/download-artifact@v4
         with:
           name: nightly-packages
@@ -182,6 +188,15 @@ jobs:
           print(json.dumps(manifest, indent=2))
           PY
           python3 merge_manifest.py
+
+      - name: Build Jekyll site
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: pages-source/docs/marketing/site-draft
+          destination: site-output
+
+      - name: Merge site into Pages artifact
+        run: cp -a site-output/. public/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
