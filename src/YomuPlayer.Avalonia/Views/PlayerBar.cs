@@ -114,6 +114,7 @@ public sealed class PlayerBar : UserControl
             Height = 32,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        Ui.StyleSlider(_positionSlider);
         ToolTip.SetTip(_positionSlider, "Seek");
         _positionSlider.PointerPressed += (_, _) => _dragging = true;
         _positionSlider.PointerReleased += (_, _) => EndDrag();
@@ -267,14 +268,14 @@ public sealed class PlayerBar : UserControl
         _volumePanel.Children.Add(muteButton);
         _volumeSlider = new Slider
         {
-            Width = 100,
-            Height = 32,
-            Padding = new Thickness(8, 0),
+            Width = 104,
+            Height = 36,
             VerticalAlignment = VerticalAlignment.Center,
             Minimum = 0,
             Maximum = 100,
             Value = _player.Volume
         };
+        Ui.StyleSlider(_volumeSlider);
         ToolTip.SetTip(_volumeSlider, "Scroll to adjust volume");
         _volumeSlider.ValueChanged += (_, _) =>
         {
@@ -772,6 +773,7 @@ public sealed class PlayerBar : UserControl
             var bands = AppSettings.Current.EqBands;
             var slider = new Slider
             {
+                Height = 28,
                 Minimum = -12,
                 Maximum = 12,
                 TickFrequency = 0.5,
@@ -779,6 +781,7 @@ public sealed class PlayerBar : UserControl
                 Value = index < bands.Length ? bands[index] : 0,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            Ui.StyleSlider(slider);
             Grid.SetColumn(slider, 1);
             row.Children.Add(slider);
             eqSliders.Add(slider);

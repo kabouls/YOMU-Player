@@ -22,6 +22,24 @@ public static class Ui
 
     public static IBrush Brush(byte a, byte r, byte g, byte b) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
 
+    // Fluent's default slider paints its filled track with the system blue accent. Align every
+    // slider with the app instead: crimson progress (like the accent buttons), a faint neutral
+    // track, and a white thumb. Local resources win over the theme's DynamicResource bindings.
+    public static void StyleSlider(Slider slider)
+    {
+        var track = Brush(0x33, 0xFF, 0xFF, 0xFF);
+        var trackOver = Brush(0x4D, 0xFF, 0xFF, 0xFF);
+        slider.Resources["SliderTrackFill"] = track;
+        slider.Resources["SliderTrackFillPointerOver"] = trackOver;
+        slider.Resources["SliderTrackFillPressed"] = trackOver;
+        slider.Resources["SliderTrackValueFill"] = AccentBrush;
+        slider.Resources["SliderTrackValueFillPointerOver"] = AccentBrush;
+        slider.Resources["SliderTrackValueFillPressed"] = AccentBrush;
+        slider.Resources["SliderThumbBackground"] = White;
+        slider.Resources["SliderThumbBackgroundPointerOver"] = White;
+        slider.Resources["SliderThumbBackgroundPressed"] = White;
+    }
+
     public static TextBlock Text(string text, double size = 14, FontWeight weight = FontWeight.Normal,
         IBrush? color = null, bool trim = true, bool wrap = true)
     {

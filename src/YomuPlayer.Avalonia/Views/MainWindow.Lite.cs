@@ -130,10 +130,10 @@ public sealed partial class MainWindow
             Minimum = 0,
             Maximum = 100,
             Value = 70,
-            Height = 32,
-            Padding = new Thickness(8, 0),
+            Height = 36,
             VerticalAlignment = VerticalAlignment.Center
         };
+        Ui.StyleSlider(_liteVolume);
         Grid.SetColumn(_liteVolume, 1);
         _liteVolume.ValueChanged += (_, e) =>
         {
