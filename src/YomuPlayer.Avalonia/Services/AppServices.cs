@@ -104,6 +104,8 @@ public static class AppServices
         settings.ForYouSeedCursor = settings.ForYouSeedCursor == int.MaxValue ? 0 : settings.ForYouSeedCursor + 1;
         AppSettings.Save();
         Yt.Country = RegionCode(settings.Region);
+        Yt.CookieHeaderProvider = () => _ytCookieHeader;
+        ReloadYtCookie();
         Player = new PlayerService(new StreamResolver(), Audio)
         {
             Volume = settings.Volume is > 0 and <= 100 ? settings.Volume : 70,
@@ -127,8 +129,9 @@ public static class AppServices
         Auth = new GoogleAuth();
         RefreshDislikedAccount();
         Auth.Changed += RefreshDislikedAccount;
-        // Account library features use the official Data API. InnerTube now rejects OAuth access tokens with
-        // 400 INVALID_ARGUMENT, so browsing and playback stay anonymous.
+        // Account library features use the official Data API. InnerTube rejects OAuth access
+        // tokens with 400 INVALID_ARGUMENT, so streaming stays anonymous; browsing can still
+        // be personalized with a YouTube Music cookie (SAPISIDHASH, wired below).
     }
 
     // Authenticated results (library playlists, liked songs, personal recommendations) must not survive sign-out
@@ -896,6 +899,57 @@ public static class AppServices
             throw new InvalidOperationException("Sign in with Google to use your library.");
         return await Auth.AccessTokenAsync()
                ?? throw new InvalidOperationException("Google sign-in has expired. Sign out and sign in again.");
+    }
+
+    // YouTube Music cookie (SAPISIDHASH auth): the only account auth InnerTube accepts from
+    // third-party clients, giving the account-tailored Home and Radio. Stored as a named
+    // secret (Secret Service / 0600 file), never in settings.json or backups.
+    private const string YtCookieAccount = "yt-cookie-v1";
+    private static string? _ytCookieHeader;
+
+    public static string? YtCookieHeader => _ytCookieHeader;
+    public static bool HasYtCookie => !string.IsNullOrWhiteSpace(_ytCookieHeader);
+
+    private static void ReloadYtCookie()
+    {
+        try
+        {
+            var loaded = AuthStore.LoadSecret(YtCookieAccount)?.Trim();
+            _ytCookieHeader = string.IsNullOrWhiteSpace(loaded) ? null : loaded;
+        }
+        catch (Exception e)
+        {
+            Log.Write("YT cookie load failed: " + e.Message);
+            _ytCookieHeader = null;
+        }
+    }
+
+    public static void SetYtCookie(string? cookieHeader)
+    {
+        var value = string.IsNullOrWhiteSpace(cookieHeader) ? null : cookieHeader.Trim();
+        try
+        {
+            if (value is null) AuthStore.ClearSecret(YtCookieAccount);
+            else AuthStore.SaveSecret(YtCookieAccount, value);
+        }
+        catch (Exception e)
+        {
+            Log.Write("YT cookie save failed: " + e.Message);
+        }
+        _ytCookieHeader = value;
+        lock (PageCache) PageCache.Clear();
+    }
+
+    // Fetches the (uncached) home page and returns its shelf titles, for the connect check.
+    public static async Task<IReadOnlyList<string>> VerifyYtCookieAsync()
+    {
+        var raw = await Yt.BrowseRawAsync("FEmusic_home");
+        var page = YtmParser.ParseBrowse(raw);
+        return page.Shelves.Select(sh => sh.Title)
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => t!)
+            .Take(6)
+            .ToList();
     }
 
     public static void SetAutoplay(bool on)

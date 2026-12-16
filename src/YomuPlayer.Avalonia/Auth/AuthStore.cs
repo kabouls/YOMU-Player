@@ -116,6 +116,59 @@ internal static class AuthStore
         }
     }
 
+    // Generic named secrets (e.g. the YouTube Music cookie): same Secret Service first,
+    // 0600-file fallback posture as the OAuth state.
+    public static string? LoadSecret(string account)
+    {
+        try
+        {
+            var fromSecret = RunSecretTool($"lookup service {Service} account {account}");
+            if (!string.IsNullOrWhiteSpace(fromSecret)) return fromSecret;
+            var path = SecretFilePath(account);
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception e)
+        {
+            Log.Write("secret load failed: " + e.Message);
+            return null;
+        }
+    }
+
+    public static void SaveSecret(string account, string value)
+    {
+        if (RunSecretTool($"store --label=YOMU-Player service {Service} account {account}", value) is not null)
+        {
+            try { var path = SecretFilePath(account); if (File.Exists(path)) File.Delete(path); } catch { }
+            return;
+        }
+        WriteSecretFile(account, value);
+    }
+
+    public static void ClearSecret(string account)
+    {
+        try { RunSecretTool($"clear service {Service} account {account}"); } catch (Exception e) { Log.Write("secret clear failed: " + e.Message); }
+        try { var path = SecretFilePath(account); if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+
+    private static string SecretFilePath(string account) => Path.Combine(DirectoryPath, account + ".secret");
+
+    private static void WriteSecretFile(string account, string value)
+    {
+        var path = SecretFilePath(account);
+        Directory.CreateDirectory(DirectoryPath);
+        File.WriteAllText(path, value);
+        try
+        {
+            var mode = OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()
+                ? UnixFileMode.UserRead | UnixFileMode.UserWrite
+                : (UnixFileMode)(-1);
+            if (mode != (UnixFileMode)(-1)) File.SetUnixFileMode(path, mode);
+        }
+        catch
+        {
+        }
+    }
+
     private static string? SecretToolLookup() => RunSecretTool($"lookup service {Service} account {Account}");
 
     private static bool SecretToolStore(string json) =>

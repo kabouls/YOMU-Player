@@ -28,6 +28,8 @@ public sealed class ProfilePage : UserControl
     private readonly TextBox _lastFmSecretBox;
     private readonly TextBlock _lastFmStatus;
     private readonly TextBlock _dataStatus;
+    private readonly TextBox _ytCookieBox;
+    private readonly TextBlock _ytCookieStatus;
 
     public ProfilePage()
     {
@@ -156,6 +158,27 @@ public sealed class ProfilePage : UserControl
         integrations.Children.Add(_lastFmStatus);
         integrations.Children.Add(Ui.Secondary("Get a free keypair at last.fm/api/account/create. Connecting opens your browser to approve access."));
 
+        integrations.Children.Add(Ui.Text("YouTube Music personalization (cookie)", weight: FontWeight.SemiBold));
+        _ytCookieBox = new TextBox
+        {
+            Watermark = "Paste SAPISID cookie value or full Cookie header",
+            PasswordChar = '\u2022',
+            Width = 340,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        integrations.Children.Add(_ytCookieBox);
+        var ytCookieButtons = new WrapPanel { Orientation = Orientation.Horizontal };
+        var ytSave = Ui.Button("Save cookie", () => Ui.Fire(SaveYtCookieAsync));
+        ytSave.Margin = new Thickness(0, 0, 8, 0);
+        ytCookieButtons.Children.Add(ytSave);
+        ytCookieButtons.Children.Add(Ui.Button("Clear", ClearYtCookie));
+        integrations.Children.Add(ytCookieButtons);
+        _ytCookieStatus = Ui.Secondary(AppServices.HasYtCookie
+            ? "Cookie saved \u2014 Home and Radio are personalized for your account."
+            : "Not connected \u2014 Home shows generic charts.");
+        integrations.Children.Add(_ytCookieStatus);
+        integrations.Children.Add(Ui.Secondary("In your browser, signed in at music.youtube.com: press F12 \u2192 Application \u2192 Cookies \u2192 copy the SAPISID value (or copy the full Cookie header from any music.youtube.com request in the Network tab). Stored in your system keyring, never in backups; clear it here anytime."));
+
         integrations.Children.Add(Ui.Heading("Your data"));
         var dataButtons = new WrapPanel { Orientation = Orientation.Horizontal };
         var backupButton = Ui.Button("Back up settings & history\u2026", () => Ui.Fire(BackupAsync));
@@ -192,6 +215,9 @@ public sealed class ProfilePage : UserControl
         _lastFmEnabledBox.IsChecked = settings.LastFmEnabled;
         _lastFmKeyBox.Text = settings.LastFmApiKey;
         _lastFmSecretBox.Text = settings.LastFmApiSecret;
+        _ytCookieStatus.Text = AppServices.HasYtCookie
+            ? "Cookie saved \u2014 Home and Radio are personalized for your account."
+            : "Not connected \u2014 Home shows generic charts.";
         _lastFmStatus.Text = string.IsNullOrWhiteSpace(settings.LastFmUsername)
             ? (string.IsNullOrWhiteSpace(settings.LastFmSessionKey) ? "Not connected." : "Connected.")
             : $"Connected as {settings.LastFmUsername}.";
@@ -202,6 +228,41 @@ public sealed class ProfilePage : UserControl
         AppSettings.Current.LastFmApiKey = string.IsNullOrWhiteSpace(_lastFmKeyBox.Text) ? null : _lastFmKeyBox.Text.Trim();
         AppSettings.Current.LastFmApiSecret = string.IsNullOrWhiteSpace(_lastFmSecretBox.Text) ? null : _lastFmSecretBox.Text.Trim();
         AppSettings.Save();
+    }
+
+    private async Task SaveYtCookieAsync()
+    {
+        var value = _ytCookieBox.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            _ytCookieStatus.Text = "Paste a SAPISID value or Cookie header first.";
+            return;
+        }
+        AppServices.SetYtCookie(value);
+        _ytCookieBox.Text = "";
+        _ytCookieStatus.Text = "Verifying against your YouTube Music home\u2026";
+        try
+        {
+            var titles = await AppServices.VerifyYtCookieAsync();
+            var personalized = titles.Any(t =>
+                t.Contains("Quick picks", StringComparison.OrdinalIgnoreCase)
+                || t.Contains("Listen again", StringComparison.OrdinalIgnoreCase)
+                || t.Contains("Your ", StringComparison.OrdinalIgnoreCase));
+            _ytCookieStatus.Text = personalized
+                ? "Connected \u2014 your personalized Home is active (Quick picks, mixes, and more)."
+                : $"Saved. Home shelves right now: {string.Join(", ", titles.Take(3))}.";
+        }
+        catch (Exception e)
+        {
+            _ytCookieStatus.Text = "Saved, but verification failed: " + e.Message;
+        }
+    }
+
+    private void ClearYtCookie()
+    {
+        AppServices.SetYtCookie(null);
+        _ytCookieBox.Text = "";
+        _ytCookieStatus.Text = "Cookie cleared \u2014 Home shows generic charts.";
     }
 
     private async Task ConnectLastFmAsync()

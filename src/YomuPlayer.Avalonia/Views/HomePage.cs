@@ -174,12 +174,12 @@ public sealed class HomePage : UserControl
             {
                 var forYouTask = LoadForYouAsync();
                 var likedTask = LoadLikedAsync();
-                await LoadMoreShelvesAsync(signedIn);
+                await LoadMoreShelvesAsync();
                 await Task.WhenAll(forYouTask, likedTask);
             }
             else
             {
-                await LoadMoreShelvesAsync(false);
+                await LoadMoreShelvesAsync();
             }
         }
         catch (Exception ex)
@@ -192,16 +192,12 @@ public sealed class HomePage : UserControl
         }
     }
 
-    private async Task LoadMoreShelvesAsync(bool signedIn)
+    private async Task LoadMoreShelvesAsync()
     {
         var home = await AppServices.GetBrowseAsync("FEmusic_home", null);
         _moreShelvesHost.Children.Clear();
         foreach (var shelf in home.Shelves)
-        {
-            if (signedIn && shelf.Title?.Contains("quick picks", StringComparison.OrdinalIgnoreCase) == true)
-                continue;
             _moreShelvesHost.Children.Add(Ui.ShelfView(shelf));
-        }
     }
 
     private async Task LoadForYouAsync()
