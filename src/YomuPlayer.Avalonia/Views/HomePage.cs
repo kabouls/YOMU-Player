@@ -8,8 +8,9 @@ using YomuPlayer.Core;
 namespace YomuPlayer.Avalonia;
 
 /// <summary>
-/// Signed-in Home: pseudo "For You" shelves plus a vertical Liked Music preview. Signed out it is the normal
-/// anonymous Home (Quick picks included).
+/// Home shows only account/session/liked-based recommendations: YouTube Music's own
+/// personalized home (needs the cookie from Profile > Integrations), a liked-artist
+/// "For You" shelf, and a from-this-session shelf. No regional/generic shelves.
 /// </summary>
 public sealed class HomePage : UserControl
 {
@@ -28,6 +29,7 @@ public sealed class HomePage : UserControl
     private readonly StackPanel _likedRowsHost = new();
     private readonly StackPanel _moreShelvesHost = new();
     private readonly ProgressBar _busy;
+    private readonly TextBlock _homeHint;
     private readonly global::Avalonia.Controls.Primitives.ToggleButton _shuffleToggle;
 
     public HomePage()
@@ -56,7 +58,6 @@ public sealed class HomePage : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
-        headerButtons.Children.Add(Ui.Button("Genres", () => Ui.Fire(GenresAsync), tooltip: "Pick a YouTube Music genre for a Home row"));
         _shuffleToggle = Ui.IconToggle("shuffle", () => { }, tooltip: "Shuffle the For You shelves");
         // IconToggle reports its post-click state through Click; use IsChecked after the toggle flips.
         _shuffleToggle.Click += (_, _) => Ui.Fire(ShuffleToggleAsync);
@@ -103,6 +104,10 @@ public sealed class HomePage : UserControl
         pageStack.Children.Add(_likedPanel);
 
         pageStack.Children.Add(_moreShelvesHost);
+
+        _homeHint = Ui.Secondary("Connect your YouTube Music cookie (Profile > Integrations) to see recommendations tailored to your account. Play something to start a session shelf here.");
+        _homeHint.IsVisible = false;
+        pageStack.Children.Add(_homeHint);
 
         _busy = new ProgressBar
         {
@@ -167,20 +172,26 @@ public sealed class HomePage : UserControl
         try
         {
             var signedIn = AppServices.Auth.IsSignedIn;
-            _forYouPanel.IsVisible = signedIn;
+            var hasCookie = AppServices.HasYtCookie;
+            var session = SessionTracks();
+            _forYouPanel.IsVisible = signedIn || session.Count > 0;
             _likedPanel.IsVisible = signedIn;
+            _homeHint.IsVisible = !signedIn && !hasCookie && session.Count == 0;
 
-            if (signedIn)
+            var tasks = new List<Task>();
+            if (_forYouPanel.IsVisible) tasks.Add(LoadForYouAsync());
+            if (signedIn) tasks.Add(LoadLikedAsync());
+            if (hasCookie)
             {
-                var forYouTask = LoadForYouAsync();
-                var likedTask = LoadLikedAsync();
-                await LoadMoreShelvesAsync();
-                await Task.WhenAll(forYouTask, likedTask);
+                tasks.Add(LoadMoreShelvesAsync());
             }
             else
             {
-                await LoadMoreShelvesAsync();
+                // Without the account cookie, FEmusic_home is region-generic trending -
+                // intentionally not shown. Home stays account/session/liked-based only.
+                _moreShelvesHost.Children.Clear();
             }
+            await Task.WhenAll(tasks);
         }
         catch (Exception ex)
         {
@@ -194,10 +205,19 @@ public sealed class HomePage : UserControl
 
     private async Task LoadMoreShelvesAsync()
     {
-        var home = await AppServices.GetBrowseAsync("FEmusic_home", null);
-        _moreShelvesHost.Children.Clear();
-        foreach (var shelf in home.Shelves)
-            _moreShelvesHost.Children.Add(Ui.ShelfView(shelf));
+        try
+        {
+            var home = await AppServices.GetBrowseAsync("FEmusic_home", null);
+            _moreShelvesHost.Children.Clear();
+            foreach (var shelf in home.Shelves)
+                _moreShelvesHost.Children.Add(Ui.ShelfView(shelf));
+        }
+        catch (Exception e)
+        {
+            // Likely an expired cookie: leave Home clean instead of error-toasting every visit.
+            Log.Write("Home shelves failed: " + e.Message);
+            _moreShelvesHost.Children.Clear();
+        }
     }
 
     private async Task LoadForYouAsync()
@@ -209,8 +229,9 @@ public sealed class HomePage : UserControl
             {
                 try
                 {
-                    var genreTask = AppServices.GetGenreRecommendationShelfAsync();
-                    var shelves = await AppServices.GetForYouShelvesAsync(_shuffle);
+                    var shelves = AppServices.Auth.IsSignedIn
+                        ? await AppServices.GetForYouShelvesAsync(_shuffle)
+                        : Array.Empty<Shelf>();
                     var session = SessionTracks();
                     var played = session.Select(t => t.VideoId).ToHashSet(StringComparer.Ordinal);
                     _forYouShelvesHost.Children.Clear();
@@ -226,15 +247,6 @@ public sealed class HomePage : UserControl
 
                     var history = SessionHistoryShelf(session);
                     if (history is not null) _forYouShelvesHost.Children.Add(Ui.ShelfView(history));
-
-                    if (await genreTask is { } genre)
-                    {
-                        var items = genre.Items
-                            .Where(i => !played.Contains(i.Track?.VideoId ?? i.VideoId ?? ""))
-                            .ToList();
-                        if (items.Count > 0)
-                            _forYouShelvesHost.Children.Add(Ui.ShelfView(genre with { Items = items }));
-                    }
 
                     _forYouEmpty.IsVisible = _forYouShelvesHost.Children.Count == 0;
                     return;
@@ -298,28 +310,6 @@ public sealed class HomePage : UserControl
         }
     }
 
-    private async Task GenresAsync()
-    {
-        var genres = await AppServices.GetGenresAsync();
-        if (genres.Count == 0)
-        {
-            AppServices.ReportError("YouTube Music did not return any genres.");
-            return;
-        }
-
-        var (result, genre) = await Dialogs.GenrePickerAsync(genres, AppSettings.Current.GenreBrowseId);
-        if (result == DialogResult.Primary)
-        {
-            AppServices.SetGenre(genre);
-            await LoadForYouAsync();
-        }
-        else if (result == DialogResult.Secondary)
-        {
-            AppServices.SetGenre(null);
-            await LoadForYouAsync();
-        }
-    }
-
     private void FillLikedRows()
     {
         _likedRowsHost.Children.Clear();
@@ -336,7 +326,6 @@ public sealed class HomePage : UserControl
 
     private async Task ShuffleToggleAsync()
     {
-        if (!AppServices.Auth.IsSignedIn) return;
         _shuffle = _shuffleToggle.IsChecked == true;
         _busy.IsVisible = true;
         try { await LoadForYouAsync(); }
@@ -346,7 +335,6 @@ public sealed class HomePage : UserControl
 
     private async Task RefreshAsync()
     {
-        if (!AppServices.Auth.IsSignedIn) return;
         AppServices.ClearForYouCache();
         _busy.IsVisible = true;
         try { await LoadForYouAsync(); }

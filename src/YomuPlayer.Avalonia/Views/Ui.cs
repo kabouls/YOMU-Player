@@ -722,7 +722,6 @@ public static class Ui
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Opacity = 0,
             Cursor = new Cursor(StandardCursorType.Hand),
             Transitions = new global::Avalonia.Animation.Transitions
             {
@@ -805,7 +804,8 @@ public static class Ui
                     VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
                 };
                 // The wheel over a shelf scrolls the page (this scroller is horizontal-only and
-                // does not consume it); sideways movement is via the hover arrows, like YTM.
+                // does not consume it); sideways movement is via the edge arrows, like YTM:
+                // each arrow sits permanently at its edge while scrolling that way is possible.
                 var shelfGrid = new Grid();
                 shelfGrid.Children.Add(scroller);
 
@@ -820,28 +820,16 @@ public static class Ui
 
                 void UpdateArrows()
                 {
-                    var overflow = scroller.ScrollBarMaximum.X > 1;
-                    leftArrow.IsVisible = overflow;
-                    rightArrow.IsVisible = overflow;
-                    leftArrow.IsEnabled = scroller.Offset.X > 1;
-                    rightArrow.IsEnabled = scroller.Offset.X < scroller.ScrollBarMaximum.X - 1;
+                    var max = scroller.ScrollBarMaximum.X;
+                    leftArrow.IsVisible = max > 1 && scroller.Offset.X > 1;
+                    rightArrow.IsVisible = max > 1 && scroller.Offset.X < max - 1;
                 }
 
                 scroller.PropertyChanged += (_, e) =>
                 {
                     if (e.Property == ScrollViewer.OffsetProperty) UpdateArrows();
                 };
-                shelfGrid.PointerEntered += (_, _) =>
-                {
-                    UpdateArrows();
-                    leftArrow.Opacity = 1;
-                    rightArrow.Opacity = 1;
-                };
-                shelfGrid.PointerExited += (_, _) =>
-                {
-                    leftArrow.Opacity = 0;
-                    rightArrow.Opacity = 0;
-                };
+                scroller.SizeChanged += (_, _) => UpdateArrows();
                 UpdateArrows();
                 panel.Children.Add(shelfGrid);
                 break;
