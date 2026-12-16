@@ -27,7 +27,7 @@ Companions: [FEATURES.md](FEATURES.md) (status per feature) ·
 | **Artist** | Artist browse page | Shelves + top tracks |
 | **Player page** | Artwork left; right tabs **Up next** / **Lyrics** | Queue: click = play on release; drag vertically to reorder (insertion highlight); row menus (remove, play next…); Clear queue; Save queue. Lyrics: synced highlight + auto-scroll + click-to-seek, plain fallback, Google-search fallback button |
 | **Profile** | Account, updates, changelog, **Integrations** (Discord, Last.fm, YT cookie), **Your data** (backup/restore) | Sign-in/out; connect flows with inline status text |
-| **Lite mode** | 420×228 mini-player (both platforms) | Page/caches released (`TrimForLite`), transport + volume only |
+| **Lite mode** | 420×360 logical-pixel mini-player (both platforms) | Page/caches released (`TrimForLite`), playback controls and queue context |
 
 ## Player bar & settings
 

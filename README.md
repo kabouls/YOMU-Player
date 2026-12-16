@@ -1,6 +1,6 @@
 # YOMU Player
 
-**YOMU Player is an independent, lightweight desktop YouTube Music client for Windows and Linux.** It brings music search, discovery, streaming playback, queue controls, and account library tools into a desktop app without embedding the YouTube Music website.
+**YOMU Player is an independent YouTube Music desktop app for Windows and Linux.** Search and browse music, stream audio, manage a playback queue, and use account library features from a desktop client without embedding the YouTube Music website.
 
 <p align="center">
   <a href="https://github.com/kabouls/YOMU-Player/releases/latest"><img src="https://img.shields.io/badge/Windows-Stable-FF0033?style=for-the-badge&logo=windows&logoColor=white" alt="Windows stable download"></a>
@@ -26,7 +26,7 @@ YOMU is an **unofficial** client, not affiliated with YouTube or Google. Audio i
 
 Linux stable is planned and is not currently available. The Linux app uses system LibVLC at runtime. Its nightly package and build instructions are in the [nightly release](https://github.com/kabouls/YOMU-Player/releases/tag/nightly). Nightly builds are rolling prereleases and may have rough edges. Windows stable builds are listed on [Releases](https://github.com/kabouls/YOMU-Player/releases).
 
-Windows releases are currently unsigned, so Windows SmartScreen may warn on first run.
+Windows releases are currently unsigned, so Windows SmartScreen may warn on first run. YOMU does not provide video playback or offline downloads.
 
 ## Features
 
@@ -34,7 +34,7 @@ Feature availability and verification differ by platform. The lists below separa
 
 ### Implemented and verified
 
-- **Search and discovery:** search with suggestions; Home, Explore, artist and related pages, collections, and moods browsing. YouTube Music Home shelves require a connected cookie; the separate “Because you liked X” and “From your session” shelves are available independently.
+- **Search and discovery:** search with suggestions; Home, Explore, artist and related pages, collections, and moods browsing. Windows shows YouTube Music Home shelves without a cookie gate; Linux shows those shelves when a YouTube Music cookie is connected. The separate “Because you liked X” and “From your session” shelves are available independently.
 - **Streaming playback:** songs, music-video audio, and podcasts; song radio with autoplay extension and next-stream prefetch; queue controls including repeat, shuffle, and play-next. Linux also supports queue drag-to-reorder and clear-upcoming. Disliked tracks are skipped in generated playback, while explicit plays bypass the filter; stream errors are retried once.
 - **Your library:** Google sign-in for Liked Music, playlists, and ratings. Create and manage playlists, including saving a queue. Recently played history is stored locally; “Not interested” hides a Home recommendation locally, and history can be cleared.
 - **Lyrics:** plain lyrics from YouTube Music.
@@ -82,7 +82,7 @@ The repository also contains an older, single-machine Task Manager comparison at
 
 ### Linux nightly
 
-Download and extract the Linux x64 `.tar.gz` from the [nightly release](https://github.com/kabouls/YOMU-Player/releases/tag/nightly). The system needs `libvlc.so.5` at runtime (for example, `vlc-libs` on Fedora/Bazzite or `libvlc5` on Debian/Ubuntu). The tarball includes yt-dlp and desktop integration files. Linux stable packages are not yet available.
+Download and extract the Linux x64 `.tar.gz` from the [nightly release](https://github.com/kabouls/YOMU-Player/releases/tag/nightly). The system needs `libvlc.so.5` at runtime (for example, `vlc-libs` on Fedora/Bazzite or `libvlc5` on Debian/Ubuntu). The tarball includes yt-dlp and desktop integration files. Linux stable packages are not yet available. YOMU is an unofficial YouTube Music desktop client; Linux Home shelves require a connected YouTube Music cookie, while search and other browse surfaces remain available.
 
 ## Sign-in and account features
 

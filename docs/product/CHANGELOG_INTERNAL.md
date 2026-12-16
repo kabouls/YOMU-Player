@@ -4,6 +4,11 @@
 yet in public stable releases. User-facing in-app changelog: `changelog.json` (bundled by
 `tools/build-channel.ps1`). Last audited: 2026-12-16.*
 
+## 2026-12-16 — Lite mode dimension correction
+
+- Corrected the documented Lite window size from 420×228 to 420×360 logical pixels on both
+  Windows and Linux, matching `MainWindow.xaml.cs` and `MainWindow.Lite.cs`.
+
 ## 2026-12-16 — Documentation audit (this entry)
 
 - Product docs rewritten from a full source audit of the **local tree** (not GitHub):

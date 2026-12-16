@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kabouls.github.io/YOMU-Player/sitemap.xml
