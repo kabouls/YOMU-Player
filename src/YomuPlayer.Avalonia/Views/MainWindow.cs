@@ -58,6 +58,7 @@ public sealed partial class MainWindow : Window
     private readonly MprisService _mpris;
     private readonly TrackNotifier _trackNotifier;
     private readonly GlobalShortcutsService _globalShortcuts;
+    private readonly DiscordPresenceService _discord;
 
     private PageRequest? _currentRequest;
     private readonly Stack<PageRequest> _backStack = new();
@@ -329,6 +330,8 @@ public sealed partial class MainWindow : Window
         _bar.Ticked += () =>
         {
             _mpris?.Sync();
+            AppServices.LastFm.Tick(AppServices.Player);
+            AppServices.PodcastResume.Tick();
             if (_lite) UpdateLite();
         };
 
@@ -375,6 +378,8 @@ public sealed partial class MainWindow : Window
         _mpris = new MprisService(AppServices.Player);
         _trackNotifier = new TrackNotifier(AppServices.Player);
         _globalShortcuts = new GlobalShortcutsService(AppServices.Player);
+        _discord = new DiscordPresenceService(AppServices.Player);
+        Topmost = AppSettings.Current.KeepOnTop;
 
         ApplyWindowState();
         _initialized = true;
@@ -391,6 +396,7 @@ public sealed partial class MainWindow : Window
             _mpris?.Dispose();
             _trackNotifier?.Dispose();
             _globalShortcuts?.Dispose();
+            _discord?.Dispose();
             AppServices.Shutdown();
             SingleInstance.Release();
             if (ReferenceEquals(MainWindowInstance.Current, this)) MainWindowInstance.Current = null;

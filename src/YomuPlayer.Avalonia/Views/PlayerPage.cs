@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using System.Runtime.InteropServices;
 using YomuPlayer.Core;
 
 namespace YomuPlayer.Avalonia;
@@ -37,6 +40,11 @@ public sealed class PlayerPage : UserControl
     private readonly ScrollViewer _lyricsScroller;
     private readonly TextBlock _lyricsBlock;
     private readonly TextBlock _lyricsFooter;
+    private readonly StackPanel _syncedPanel = new() { Spacing = 6, IsVisible = false };
+    private readonly List<TextBlock> _syncedBlocks = new();
+    private IReadOnlyList<SyncedLine>? _syncedLines;
+    private int _currentLineIndex = -1;
+    private readonly DispatcherTimer _lyricsTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly TextBlock _lyricsMessageText;
     private readonly StackPanel _lyricsMessagePanel;
     private readonly Button _lyricsSearchButton;
@@ -125,6 +133,7 @@ public sealed class PlayerPage : UserControl
         _lyricsFooter = Ui.Secondary("", size: 12);
         var lyricsStack = new StackPanel { Spacing = 16, Margin = new Thickness(0, 8, 0, 16) };
         lyricsStack.Children.Add(_lyricsBlock);
+        lyricsStack.Children.Add(_syncedPanel);
         lyricsStack.Children.Add(_lyricsFooter);
         _lyricsScroller = new ScrollViewer
         {
@@ -134,6 +143,7 @@ public sealed class PlayerPage : UserControl
             MaxHeight = 900
         };
         SmoothScroll.Attach(_lyricsScroller);
+        _lyricsTimer.Tick += (_, _) => UpdateSyncedHighlight();
         _lyricsPanel.Children.Add(_lyricsScroller);
         _lyricsMessageText = Ui.Secondary("");
         _lyricsSearchButton = Ui.Button("Search Google for lyrics", () => Ui.Fire(LyricsSearchAsync));
@@ -192,6 +202,15 @@ public sealed class PlayerPage : UserControl
         _queuePanel.IsVisible = tab == PlayerTab.Queue;
         _lyricsPanel.IsVisible = tab == PlayerTab.Lyrics;
 
+        if (tab == PlayerTab.Lyrics)
+        {
+            if (_syncedLines is not null) _lyricsTimer.Start();
+        }
+        else
+        {
+            _lyricsTimer.Stop();
+        }
+
         if (!load || !_loaded) return;
         if (tab == PlayerTab.Lyrics) Ui.Fire(LoadLyricsAsync);
     }
@@ -216,6 +235,7 @@ public sealed class PlayerPage : UserControl
         AppServices.RatingChanged -= OnRatingChanged;
         NotInterested.Changed -= OnNotInterestedChanged;
         _lyricsCts?.Cancel();
+        _lyricsTimer.Stop();
     }
 
     private void OnTrackChanged(Track? track) => Dispatcher.UIThread.Post(() => RefreshTrack(null));
@@ -247,6 +267,13 @@ public sealed class PlayerPage : UserControl
     private void ResetContent()
     {
         _lyricsCts?.Cancel();
+        _lyricsTimer.Stop();
+        _currentLineIndex = -1;
+        _syncedLines = null;
+        _syncedBlocks.Clear();
+        _syncedPanel.Children.Clear();
+        _syncedPanel.IsVisible = false;
+        _lyricsBlock.IsVisible = true;
         _lyricsFor = null;
         _lyricsLoadingFor = null;
 
@@ -348,7 +375,13 @@ public sealed class PlayerPage : UserControl
             if (cts.IsCancellationRequested || _player.Queue.Current?.VideoId != track.VideoId) return;
 
             _lyricsFor = track.VideoId;
-            if (lyrics is null || lyrics.IsEmpty)
+            if (lyrics?.SyncedLines is { Count: > 0 } synced)
+            {
+                ShowSyncedLyrics(synced);
+                _lyricsFooter.Text = lyrics.Footer ?? "";
+                ShowLyrics();
+            }
+            else if (lyrics is null || lyrics.IsEmpty)
             {
                 ShowLyricsMessage($"Lyrics aren't available for \u201C{track.Title}\u201D.", offerSearch: true);
             }
@@ -373,6 +406,157 @@ public sealed class PlayerPage : UserControl
             if (_lyricsLoadingFor == track.VideoId) _lyricsLoadingFor = null;
             if (!cts.IsCancellationRequested)
                 _lyricsBusy.IsVisible = false;
+        }
+    }
+
+    private void ShowSyncedLyrics(IReadOnlyList<SyncedLine> lines)
+    {
+        _syncedLines = lines;
+        _syncedBlocks.Clear();
+        _syncedPanel.Children.Clear();
+        _lyricsBlock.IsVisible = false;
+        _syncedPanel.IsVisible = true;
+
+        foreach (var line in lines)
+        {
+            var captured = line;
+            var block = new TextBlock
+            {
+                Text = line.Text,
+                FontSize = 17,
+                LineHeight = 28,
+                Foreground = Ui.Brush(0x8C, 0xFF, 0xFF, 0xFF),
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            block.PointerPressed += (_, e) =>
+            {
+                if (e.GetCurrentPoint(block).Properties.IsLeftButtonPressed)
+                    _player.Seek(captured.Time);
+            };
+            _syncedBlocks.Add(block);
+            _syncedPanel.Children.Add(block);
+        }
+
+        _currentLineIndex = -1;
+        _lyricsScroller.Offset = new Vector(0, 0);
+        UpdateSyncedHighlight();
+        _lyricsTimer.Start();
+    }
+
+    private void UpdateSyncedHighlight()
+    {
+        if (_syncedLines is null || _syncedBlocks.Count == 0) return;
+
+        var pos = _player.Position;
+        var index = -1;
+        for (var i = 0; i < _syncedLines.Count; i++)
+        {
+            if (_syncedLines[i].Time <= pos) index = i;
+            else break;
+        }
+        if (index == _currentLineIndex) return;
+        _currentLineIndex = index;
+
+        for (var i = 0; i < _syncedBlocks.Count; i++)
+        {
+            var block = _syncedBlocks[i];
+            if (i == index)
+            {
+                block.Foreground = Ui.White;
+                block.FontWeight = FontWeight.SemiBold;
+            }
+            else if (i < index)
+            {
+                block.Foreground = Ui.Brush(0x59, 0xFF, 0xFF, 0xFF);
+                block.FontWeight = FontWeight.Normal;
+            }
+            else
+            {
+                block.Foreground = Ui.Brush(0x8C, 0xFF, 0xFF, 0xFF);
+                block.FontWeight = FontWeight.Normal;
+            }
+        }
+
+        if (index >= 0 && _currentTab == PlayerTab.Lyrics && _lyricsPanel.IsVisible)
+        {
+            var target = Math.Max(0, _syncedBlocks[index].Bounds.Y - _lyricsScroller.Viewport.Height * 0.35);
+            SmoothScroll.AnimateTo(_lyricsScroller, new Vector(0, target));
+        }
+    }
+
+    private void ApplyTint(Bitmap? bitmap)
+    {
+        if (!AppSettings.Current.DynamicTint || bitmap is null)
+        {
+            _layoutGrid.Background = null;
+            return;
+        }
+
+        try
+        {
+            var size = bitmap.PixelSize;
+            if (size.Width <= 0 || size.Height <= 0)
+            {
+                _layoutGrid.Background = null;
+                return;
+            }
+
+            var stride = size.Width * 4;
+            var buffer = new byte[stride * size.Height];
+            var handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+            try
+            {
+                bitmap.CopyPixels(new PixelRect(0, 0, size.Width, size.Height), handle.AddrOfPinnedObject(), stride, 0);
+            }
+            finally
+            {
+                handle.Free();
+            }
+
+            double r = 0, g = 0, b = 0, w = 0;
+            var pixels = size.Width * size.Height;
+            var step = Math.Max(1, pixels / 4096);
+            for (var i = 0; i < pixels; i += step)
+            {
+                var o = i * 4; // BGRA8888
+                var bb = buffer[o];
+                var gg = buffer[o + 1];
+                var rr = buffer[o + 2];
+                var max = Math.Max(rr, Math.Max(gg, bb));
+                var min = Math.Min(rr, Math.Min(gg, bb));
+                if (max < 24) continue;
+                var sat = (double)(max - min) / max;
+                var weight = 0.25 + sat * sat * 2.0;
+                r += rr * weight;
+                g += gg * weight;
+                b += bb * weight;
+                w += weight;
+            }
+            if (w == 0)
+            {
+                _layoutGrid.Background = null;
+                return;
+            }
+
+            var avg = Color.FromRgb((byte)(r / w), (byte)(g / w), (byte)(b / w));
+            static Color Scale(Color c, double f) =>
+                Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
+
+            _layoutGrid.Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(Scale(avg, 0.38), 0),
+                    new GradientStop(Scale(avg, 0.20), 0.55),
+                    new GradientStop(Color.FromRgb(0x12, 0x12, 0x12), 1)
+                }
+            };
+        }
+        catch
+        {
+            _layoutGrid.Background = null;
         }
     }
 
@@ -450,6 +634,7 @@ public sealed class PlayerPage : UserControl
         if (track is null)
         {
             _coverImage.Source = null;
+            ApplyTint(null);
             return;
         }
 
@@ -476,7 +661,11 @@ public sealed class PlayerPage : UserControl
             if (version != _coverVersion) return;
             Dispatcher.UIThread.Post(() =>
             {
-                if (version == _coverVersion) _coverImage.Source = bitmap;
+                if (version == _coverVersion)
+                {
+                    _coverImage.Source = bitmap;
+                    ApplyTint(bitmap);
+                }
             });
             return;
         }
@@ -484,7 +673,11 @@ public sealed class PlayerPage : UserControl
         if (version != _coverVersion) return;
         var fallback = await Thumbnails.GetAsync(track.ThumbnailUrl, 544);
         if (version == _coverVersion && fallback is not null)
-            Dispatcher.UIThread.Post(() => _coverImage.Source = fallback);
+            Dispatcher.UIThread.Post(() =>
+            {
+                _coverImage.Source = fallback;
+                ApplyTint(fallback);
+            });
     }
 
     private void FitArt()

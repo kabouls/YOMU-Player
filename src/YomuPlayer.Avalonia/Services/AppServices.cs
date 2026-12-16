@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using YomuPlayer.Audio.Vlc;
 using YomuPlayer.Core;
 using YomuPlayer.Avalonia.Auth;
@@ -62,6 +64,8 @@ public static class AppServices
     public static YouTubeDataApi Data { get; } = new();
     public static VlcAudioPlayer Audio { get; private set; } = null!;
     public static PlayerService Player { get; private set; } = null!;
+    public static PodcastResumeService PodcastResume { get; private set; } = null!;
+    public static LastFmService LastFm { get; } = new();
     public static LocalPlaybackEndpoint LocalDevice { get; private set; } = null!;
     public static GoogleAuth Auth { get; private set; } = null!;
 
@@ -110,6 +114,11 @@ public static class AppServices
             QueueTitleProvider = track => Yt.TryGetCachedExtras(track.VideoId)?.QueueTitle
         };
         Player.TrackChanged += track => { if (track is not null) PlaybackHistory.Record(track); };
+        Player.CrossfadeSeconds = settings.CrossfadeSeconds;
+        Player.PlaybackRate = settings.PlaybackSpeed;
+        Player.CompressorEnabled = settings.NormalizeAudio;
+        if (settings.EqEnabled) Player.SetEqualizerBands(settings.EqBands);
+        PodcastResume = new PodcastResumeService(Player);
 
         LocalDevice = new LocalPlaybackEndpoint(Player, Environment.MachineName);
         DeviceList.Clear();
@@ -1031,8 +1040,80 @@ public static class AppServices
 
     private static async Task<LyricsText?> LoadLyricsCoreAsync(Track track)
     {
+        // Synced lyrics (LRCLIB) first: highlight/seek beats plain text when available.
+        var synced = await TryGetSyncedLyricsAsync(track).ConfigureAwait(false);
+        if (synced is not null) return synced;
+
         var extras = await GetExtrasAsync(track);
         return extras.LyricsBrowseId is null ? null : await Yt.GetLyricsAsync(extras.LyricsBrowseId);
+    }
+
+    private static readonly HttpClient LrcHttp = CreateLrcHttp();
+
+    private static HttpClient CreateLrcHttp()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("YOMUPlayer/1.3.1 (Linux; +https://github.com/kabouls/YOMU-Player)");
+        return client;
+    }
+
+    private static async Task<LyricsText?> TryGetSyncedLyricsAsync(Track track)
+    {
+        try
+        {
+            var artist = track.Artists.FirstOrDefault()?.Name ?? track.ArtistLine;
+            var title = CleanTrackTitle(track.Title);
+            var duration = track.Duration is { } d && d > TimeSpan.Zero ? (int?)Math.Round(d.TotalSeconds) : null;
+
+            var query = $"?track_name={Uri.EscapeDataString(title)}&artist_name={Uri.EscapeDataString(artist)}"
+                        + (duration is { } secs ? $"&duration={secs}" : "");
+            using var response = await LrcHttp.GetAsync("https://lrclib.net/api/get" + query).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+            {
+                var node = JsonNode.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                var synced = ToSyncedLyrics(node);
+                if (synced is not null) return synced;
+            }
+
+            // Fallback: search and take the first synced hit with a matching duration.
+            using var search = await LrcHttp.GetAsync(
+                $"https://lrclib.net/api/search?track_name={Uri.EscapeDataString(title)}&artist_name={Uri.EscapeDataString(artist)}").ConfigureAwait(false);
+            if (!search.IsSuccessStatusCode) return null;
+            var results = JsonNode.Parse(await search.Content.ReadAsStringAsync().ConfigureAwait(false))?.AsArray();
+            if (results is null) return null;
+            foreach (var item in results)
+            {
+                var itemDuration = item?["duration"]?.GetValue<double>();
+                if (duration is { } want && itemDuration is { } got && Math.Abs(got - want) > 3) continue;
+                var synced = ToSyncedLyrics(item);
+                if (synced is not null) return synced;
+            }
+            return null;
+        }
+        catch
+        {
+            // LRCLIB is best-effort; plain YouTube Music lyrics remain the fallback.
+            return null;
+        }
+    }
+
+    private static LyricsText? ToSyncedLyrics(JsonNode? node)
+    {
+        var lrc = node?["syncedLyrics"]?.GetValue<string>();
+        var lines = LrcParser.Parse(lrc);
+        if (lines.Count == 0) return null;
+        return new LyricsText(string.Join("\n", lines.Select(l => l.Text)), "Synced lyrics by LRCLIB")
+        {
+            SyncedLines = lines
+        };
+    }
+
+    private static string CleanTrackTitle(string title)
+    {
+        var cleaned = title;
+        var bracket = cleaned.IndexOfAny(new[] { '(', '[' });
+        if (bracket > 3) cleaned = cleaned[..bracket].Trim();
+        return cleaned.Trim();
     }
 
     private static async Task<BrowsePage?> LoadRelatedCoreAsync(Track track)

@@ -32,6 +32,25 @@ public sealed class AppSettings
     public int Quality { get; set; } = 1; // 0 High, 1 Balanced, 2 Data saver
     public bool Autoplay { get; set; } = true;
     public bool NotifyOnTrackChange { get; set; }
+
+    // Audio enhancements (PlayerBar settings).
+    public int CrossfadeSeconds { get; set; }
+    public bool NormalizeAudio { get; set; }
+    public bool EqEnabled { get; set; }
+    public float[] EqBands { get; set; } = new float[10];
+    public string? EqPreset { get; set; }
+    public float PlaybackSpeed { get; set; } = 1f;
+    public bool DynamicTint { get; set; } = true;
+    public bool KeepOnTop { get; set; }
+
+    // Integrations (Profile page). Keys/session live in settings.json; never in backups.
+    public bool DiscordEnabled { get; set; }
+    public string? DiscordClientId { get; set; }
+    public bool LastFmEnabled { get; set; }
+    public string? LastFmApiKey { get; set; }
+    public string? LastFmApiSecret { get; set; }
+    public string? LastFmSessionKey { get; set; }
+    public string? LastFmUsername { get; set; }
     public string? LastSeenVersion { get; set; }
 
     // "auto" uses the system region, "worldwide" omits the InnerTube country hint,

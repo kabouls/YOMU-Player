@@ -652,9 +652,241 @@ public sealed class PlayerBar : UserControl
         };
         panel.Children.Add(notify);
 
-        var flyout = new Flyout { Content = panel };
+        void Separator() =>
+            panel.Children.Add(new Border { Height = 1, Background = Ui.Brush(0xFF, 0x2A, 0x2A, 0x2A) });
+        void Heading(string text) => panel.Children.Add(Ui.Text(text, weight: FontWeight.SemiBold));
+
+        Separator();
+        Heading("Crossfade");
+        var crossfadeOptions = new[] { 0, 3, 5, 8, 12 };
+        var crossfadeBox = new ComboBox
+        {
+            ItemsSource = crossfadeOptions.Select(s => s == 0 ? "Off" : $"{s} seconds").ToArray(),
+            SelectedIndex = Math.Max(0, Array.IndexOf(crossfadeOptions, AppSettings.Current.CrossfadeSeconds)),
+            Foreground = Ui.White,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        crossfadeBox.SelectionChanged += (_, _) =>
+        {
+            if (!_initialized || crossfadeBox.SelectedIndex < 0) return;
+            var seconds = crossfadeOptions[crossfadeBox.SelectedIndex];
+            _player.CrossfadeSeconds = seconds;
+            AppSettings.Current.CrossfadeSeconds = seconds;
+            AppSettings.Save();
+        };
+        panel.Children.Add(crossfadeBox);
+
+        Heading("Playback speed");
+        var speedOptions = new[] { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f };
+        var speedBox = new ComboBox
+        {
+            ItemsSource = speedOptions.Select(s => s == 1f ? "1× (normal)" : $"{s:0.##}×").ToArray(),
+            SelectedIndex = Math.Max(0, Array.IndexOf(speedOptions, AppSettings.Current.PlaybackSpeed)),
+            Foreground = Ui.White,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        speedBox.SelectionChanged += (_, _) =>
+        {
+            if (!_initialized || speedBox.SelectedIndex < 0) return;
+            var speed = speedOptions[speedBox.SelectedIndex];
+            _player.PlaybackRate = speed;
+            AppSettings.Current.PlaybackSpeed = speed;
+            AppSettings.Save();
+        };
+        panel.Children.Add(speedBox);
+        panel.Children.Add(Ui.Secondary("Handy for podcasts and audiobooks.", size: 11));
+
+        var normalize = new CheckBox
+        {
+            Content = "Normalize volume",
+            IsChecked = AppSettings.Current.NormalizeAudio,
+            Foreground = Ui.White
+        };
+        normalize.IsCheckedChanged += (_, _) =>
+        {
+            if (!_initialized) return;
+            var on = normalize.IsChecked == true;
+            _player.CompressorEnabled = on;
+            AppSettings.Current.NormalizeAudio = on;
+            AppSettings.Save();
+        };
+        panel.Children.Add(normalize);
+        panel.Children.Add(Ui.Secondary("Levels loud/quiet tracks. Applies from the next track.", size: 11));
+
+        Separator();
+        Heading("Equalizer");
+        var eqToggle = new CheckBox
+        {
+            Content = "Enable equalizer",
+            IsChecked = AppSettings.Current.EqEnabled,
+            Foreground = Ui.White
+        };
+        panel.Children.Add(eqToggle);
+
+        var eqPanel = new StackPanel { Spacing = 2, IsVisible = AppSettings.Current.EqEnabled };
+        var presetBox = new ComboBox
+        {
+            ItemsSource = EqPresetNames,
+            Foreground = Ui.White,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        presetBox.SelectedIndex = Math.Clamp(
+            Array.IndexOf(EqPresetNames, AppSettings.Current.EqPreset ?? "Custom"), 0, EqPresetNames.Length - 1);
+        eqPanel.Children.Add(presetBox);
+        panel.Children.Add(eqPanel);
+
+        var eqValueTexts = new List<TextBlock>();
+        var eqSliders = new List<Slider>();
+        for (var i = 0; i < 10; i++)
+        {
+            var index = i;
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("44,*,52") };
+            var freq = new TextBlock { Text = EqBandLabels[i], Foreground = Ui.SecondaryTextBrush, FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(freq, 0);
+            row.Children.Add(freq);
+
+            var bands = AppSettings.Current.EqBands;
+            var slider = new Slider
+            {
+                Minimum = -12,
+                Maximum = 12,
+                TickFrequency = 0.5,
+                IsSnapToTickEnabled = true,
+                Value = index < bands.Length ? bands[index] : 0,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(slider, 1);
+            row.Children.Add(slider);
+            eqSliders.Add(slider);
+
+            var valueText = new TextBlock { FontSize = 11, Foreground = Ui.White, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            valueText.Text = FormatDb(slider.Value);
+            Grid.SetColumn(valueText, 2);
+            row.Children.Add(valueText);
+            eqValueTexts.Add(valueText);
+
+            slider.ValueChanged += (_, _) =>
+            {
+                valueText.Text = FormatDb(slider.Value);
+                if (!_initialized) return;
+                var current = AppSettings.Current.EqBands;
+                if (current.Length != 10) current = AppSettings.Current.EqBands = new float[10];
+                current[index] = (float)slider.Value;
+                AppSettings.Current.EqPreset = "Custom";
+                if (presetBox.SelectedIndex != EqPresetNames.Length - 1)
+                    presetBox.SelectedIndex = EqPresetNames.Length - 1;
+                ApplyEqualizer();
+                AppSettings.Save();
+            };
+            eqPanel.Children.Add(row);
+        }
+
+        presetBox.SelectionChanged += (_, _) =>
+        {
+            if (!_initialized || presetBox.SelectedIndex < 0) return;
+            var name = EqPresetNames[presetBox.SelectedIndex];
+            AppSettings.Current.EqPreset = name;
+            if (TryGetEqPreset(name, out var preset))
+            {
+                AppSettings.Current.EqBands = preset.ToArray();
+                for (var i = 0; i < eqSliders.Count; i++)
+                {
+                    eqSliders[i].Value = preset[i];
+                    eqValueTexts[i].Text = FormatDb(preset[i]);
+                }
+            }
+            ApplyEqualizer();
+            AppSettings.Save();
+        };
+
+        eqToggle.IsCheckedChanged += (_, _) =>
+        {
+            if (!_initialized) return;
+            var on = eqToggle.IsChecked == true;
+            eqPanel.IsVisible = on;
+            AppSettings.Current.EqEnabled = on;
+            ApplyEqualizer();
+            AppSettings.Save();
+        };
+
+        Separator();
+        var tintToggle = new CheckBox
+        {
+            Content = "Dynamic tint from artwork",
+            IsChecked = AppSettings.Current.DynamicTint,
+            Foreground = Ui.White
+        };
+        tintToggle.IsCheckedChanged += (_, _) =>
+        {
+            if (!_initialized) return;
+            AppSettings.Current.DynamicTint = tintToggle.IsChecked == true;
+            AppSettings.Save();
+        };
+        panel.Children.Add(tintToggle);
+
+        var topToggle = new CheckBox
+        {
+            Content = "Keep window on top",
+            IsChecked = AppSettings.Current.KeepOnTop,
+            Foreground = Ui.White
+        };
+        topToggle.IsCheckedChanged += (_, _) =>
+        {
+            if (!_initialized) return;
+            var on = topToggle.IsChecked == true;
+            AppSettings.Current.KeepOnTop = on;
+            AppSettings.Save();
+            if (TopLevel.GetTopLevel(this) is Window window) window.Topmost = on;
+        };
+        panel.Children.Add(topToggle);
+
+        var flyout = new Flyout
+        {
+            Content = new ScrollViewer
+            {
+                Content = panel,
+                MaxHeight = 560,
+                HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            }
+        };
         flyout.Closed += (_, _) => _sleepStatusText = null;
         flyout.ShowAt(_togglePlayerButton);
+    }
+
+    private static string FormatDb(double value) => value > 0 ? $"+{value:0.0} dB" : $"{value:0.0} dB";
+
+    private void ApplyEqualizer() =>
+        _player.SetEqualizerBands(AppSettings.Current.EqEnabled ? AppSettings.Current.EqBands : null);
+
+    private static readonly string[] EqBandLabels =
+        { "60", "230", "910", "3.6k", "5.6k", "8k", "10k", "12k", "14k", "16k" };
+
+    private static readonly (string Name, float[] Bands)[] EqPresets =
+    {
+        ("Flat", new float[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }),
+        ("Bass boost", new float[] { 6, 5, 3, 1, 0, 0, 0, 0, 0, 0 }),
+        ("Treble boost", new float[] { 0, 0, 0, 0, 0, 1, 3, 5, 6, 6 }),
+        ("Vocals", new float[] { -2, 1, 3, 5, 4, 2, 0, -1, -2, -2 }),
+        ("Rock", new float[] { 5, 3, -1, -2, 0, 2, 4, 5, 6, 6 }),
+        ("Classical", new float[] { 4, 3, 2, 1, 0, 0, -1, -2, -1, 3 }),
+        ("Pop", new float[] { -1, 1, 3, 3, 1, -1, -1, 0, 1, 2 })
+    };
+
+    private static readonly string[] EqPresetNames =
+        EqPresets.Select(p => p.Name).Append("Custom").ToArray();
+
+    private static bool TryGetEqPreset(string name, out float[] bands)
+    {
+        foreach (var (presetName, presetBands) in EqPresets)
+        {
+            if (presetName == name)
+            {
+                bands = presetBands;
+                return true;
+            }
+        }
+        bands = Array.Empty<float>();
+        return false;
     }
 
     private void SetSleepTimer(int minutes)

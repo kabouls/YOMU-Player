@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using YomuPlayer.Core;
 
@@ -20,6 +21,13 @@ public sealed class ProfilePage : UserControl
     private readonly TextBlock _versionLabel;
     private readonly StackPanel _changelogPanel;
     private readonly TextBlock _updateStatusText;
+    private readonly CheckBox _discordEnabledBox;
+    private readonly TextBox _discordClientIdBox;
+    private readonly CheckBox _lastFmEnabledBox;
+    private readonly TextBox _lastFmKeyBox;
+    private readonly TextBox _lastFmSecretBox;
+    private readonly TextBlock _lastFmStatus;
+    private readonly TextBlock _dataStatus;
 
     public ProfilePage()
     {
@@ -70,6 +78,96 @@ public sealed class ProfilePage : UserControl
         updatesPanel.Children.Add(Ui.Button("Check for updates", () => Ui.Fire(CheckUpdatesAsync)));
         pageStack.Children.Add(updatesPanel);
 
+        // Integrations + data (always visible)
+        var integrations = new StackPanel { Spacing = 8, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 520 };
+        integrations.Children.Add(Ui.Heading("Integrations"));
+
+        _discordEnabledBox = new CheckBox
+        {
+            Content = "Show what's playing on Discord (Rich Presence)",
+            IsChecked = AppSettings.Current.DiscordEnabled,
+            Foreground = Ui.White
+        };
+        _discordEnabledBox.IsCheckedChanged += (_, _) =>
+        {
+            AppSettings.Current.DiscordEnabled = _discordEnabledBox.IsChecked == true;
+            AppSettings.Save();
+        };
+        integrations.Children.Add(_discordEnabledBox);
+
+        _discordClientIdBox = new TextBox
+        {
+            Watermark = "Discord Application ID",
+            Text = AppSettings.Current.DiscordClientId,
+            Width = 340,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        _discordClientIdBox.LostFocus += (_, _) =>
+        {
+            AppSettings.Current.DiscordClientId = string.IsNullOrWhiteSpace(_discordClientIdBox.Text) ? null : _discordClientIdBox.Text.Trim();
+            AppSettings.Save();
+        };
+        integrations.Children.Add(_discordClientIdBox);
+        integrations.Children.Add(Ui.Secondary("Create an app at discord.com/developers/applications, copy its Application ID here. Discord desktop must be running."));
+
+        _lastFmEnabledBox = new CheckBox
+        {
+            Content = "Scrobble to Last.fm",
+            IsChecked = AppSettings.Current.LastFmEnabled,
+            Foreground = Ui.White
+        };
+        _lastFmEnabledBox.IsCheckedChanged += (_, _) =>
+        {
+            AppSettings.Current.LastFmEnabled = _lastFmEnabledBox.IsChecked == true;
+            AppSettings.Save();
+        };
+        integrations.Children.Add(_lastFmEnabledBox);
+
+        _lastFmKeyBox = new TextBox
+        {
+            Watermark = "Last.fm API key",
+            Text = AppSettings.Current.LastFmApiKey,
+            Width = 340,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        _lastFmKeyBox.LostFocus += (_, _) =>
+        {
+            AppSettings.Current.LastFmApiKey = string.IsNullOrWhiteSpace(_lastFmKeyBox.Text) ? null : _lastFmKeyBox.Text.Trim();
+            AppSettings.Save();
+        };
+        integrations.Children.Add(_lastFmKeyBox);
+
+        _lastFmSecretBox = new TextBox
+        {
+            Watermark = "Last.fm API secret",
+            PasswordChar = '\u2022',
+            Text = AppSettings.Current.LastFmApiSecret,
+            Width = 340,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        _lastFmSecretBox.LostFocus += (_, _) =>
+        {
+            AppSettings.Current.LastFmApiSecret = string.IsNullOrWhiteSpace(_lastFmSecretBox.Text) ? null : _lastFmSecretBox.Text.Trim();
+            AppSettings.Save();
+        };
+        integrations.Children.Add(_lastFmSecretBox);
+        integrations.Children.Add(Ui.Button("Connect Last.fm", () => Ui.Fire(ConnectLastFmAsync)));
+        _lastFmStatus = Ui.Secondary("");
+        integrations.Children.Add(_lastFmStatus);
+        integrations.Children.Add(Ui.Secondary("Get a free keypair at last.fm/api/account/create. Connecting opens your browser to approve access."));
+
+        integrations.Children.Add(Ui.Heading("Your data"));
+        var dataButtons = new WrapPanel { Orientation = Orientation.Horizontal };
+        var backupButton = Ui.Button("Back up settings & history\u2026", () => Ui.Fire(BackupAsync));
+        backupButton.Margin = new Thickness(0, 0, 8, 0);
+        dataButtons.Children.Add(backupButton);
+        dataButtons.Children.Add(Ui.Button("Restore from backup\u2026", () => Ui.Fire(RestoreBackupAsync)));
+        integrations.Children.Add(dataButtons);
+        _dataStatus = Ui.Secondary("");
+        integrations.Children.Add(_dataStatus);
+        integrations.Children.Add(Ui.Secondary("Backups never include your Google sign-in or integration secrets."));
+        pageStack.Children.Add(integrations);
+
         pageStack.Children.Add(Ui.Heading("What's new"));
         _changelogPanel = new StackPanel { Spacing = 12 };
         pageStack.Children.Add(_changelogPanel);
@@ -82,7 +180,97 @@ public sealed class ProfilePage : UserControl
     {
         Subscribe();
         RefreshUi();
+        RefreshIntegrations();
         BuildChangelog();
+    }
+
+    private void RefreshIntegrations()
+    {
+        var settings = AppSettings.Current;
+        _discordEnabledBox.IsChecked = settings.DiscordEnabled;
+        _discordClientIdBox.Text = settings.DiscordClientId;
+        _lastFmEnabledBox.IsChecked = settings.LastFmEnabled;
+        _lastFmKeyBox.Text = settings.LastFmApiKey;
+        _lastFmSecretBox.Text = settings.LastFmApiSecret;
+        _lastFmStatus.Text = string.IsNullOrWhiteSpace(settings.LastFmUsername)
+            ? (string.IsNullOrWhiteSpace(settings.LastFmSessionKey) ? "Not connected." : "Connected.")
+            : $"Connected as {settings.LastFmUsername}.";
+    }
+
+    private void SaveLastFmCredentialsFromBoxes()
+    {
+        AppSettings.Current.LastFmApiKey = string.IsNullOrWhiteSpace(_lastFmKeyBox.Text) ? null : _lastFmKeyBox.Text.Trim();
+        AppSettings.Current.LastFmApiSecret = string.IsNullOrWhiteSpace(_lastFmSecretBox.Text) ? null : _lastFmSecretBox.Text.Trim();
+        AppSettings.Save();
+    }
+
+    private async Task ConnectLastFmAsync()
+    {
+        SaveLastFmCredentialsFromBoxes();
+        _lastFmStatus.Text = "Opening your browser \u2014 approve access there\u2026";
+        try
+        {
+            var name = await AppServices.LastFm.ConnectAsync();
+            _lastFmStatus.Text = $"Connected as {name}.";
+        }
+        catch (Exception e)
+        {
+            _lastFmStatus.Text = e.Message;
+        }
+    }
+
+    private static readonly FilePickerFileType ZipFileType = new("Zip backup") { Patterns = new[] { "*.zip" } };
+
+    private async Task BackupAsync()
+    {
+        var top = TopLevel.GetTopLevel(this);
+        if (top?.StorageProvider is null) return;
+        var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = $"yomu-backup-{DateTime.Now:yyyyMMdd-HHmm}.zip",
+            DefaultExtension = "zip",
+            FileTypeChoices = new[] { ZipFileType }
+        });
+        var path = file?.TryGetLocalPath();
+        if (path is null) return;
+        try
+        {
+            var summary = BackupService.Create(path);
+            _dataStatus.Text = $"Backup saved ({summary.Bytes / 1024} KB): {string.Join(", ", summary.Files)}.";
+        }
+        catch (Exception e)
+        {
+            _dataStatus.Text = "Backup failed: " + e.Message;
+        }
+    }
+
+    private async Task RestoreBackupAsync()
+    {
+        var top = TopLevel.GetTopLevel(this);
+        if (top?.StorageProvider is null) return;
+        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = new[] { ZipFileType }
+        });
+        var path = files.FirstOrDefault()?.TryGetLocalPath();
+        if (path is null) return;
+
+        var confirm = await Dialogs.ConfirmAsync("Restore backup?",
+            "This replaces your current settings, play history and podcast positions with the ones in the backup. Your Google sign-in is not affected.",
+            primary: "Restore");
+        if (confirm != DialogResult.Primary) return;
+
+        try
+        {
+            var restored = BackupService.Restore(path, AppServices.PodcastResume);
+            _dataStatus.Text = $"Restored: {string.Join(", ", restored)}.";
+            RefreshIntegrations();
+        }
+        catch (Exception e)
+        {
+            _dataStatus.Text = "Restore failed: " + e.Message;
+        }
     }
 
     private void Subscribe()

@@ -29,6 +29,21 @@ public static class PlaybackHistory
 
     public static event Action? Changed;
 
+    public static string HistoryPath => PathFile;
+
+    // Re-reads the file from disk (used after restoring a backup).
+    public static void Reload()
+    {
+        lock (Gate)
+        {
+            Entries.Clear();
+            _loaded = false;
+            try { _saveTimer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+        }
+        EnsureLoaded();
+        Changed?.Invoke();
+    }
+
     public static IReadOnlyList<HistoryEntry> Items
     {
         get
