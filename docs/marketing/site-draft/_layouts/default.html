@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ page.title | default: site.title | escape }}</title>
+    <meta name="description" content="{{ page.description | default: site.description | escape }}">
+    <link rel="canonical" href="{{ page.url | absolute_url }}">
+    <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="{{ '/' | relative_url }}">YOMU Player</a>
+      <nav aria-label="Main navigation">
+        <ul>
+          <li><a href="{{ '/' | relative_url }}">Home</a></li>
+          <li><a href="{{ '/windows-install.html' | relative_url }}">Windows</a></li>
+          <li><a href="{{ '/linux-nightly-install.html' | relative_url }}">Linux</a></li>
+          <li><a href="{{ '/lite-mode.html' | relative_url }}">Lite mode</a></li>
+          <li><a href="{{ '/account-and-limitations.html' | relative_url }}">Accounts</a></li>
+          <li><a href="{{ '/troubleshooting.html' | relative_url }}">Troubleshooting</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="main" class="content">
+      {{ content }}
+    </main>
+    <footer class="site-footer">
+      <p>YOMU Player is an independent project and is not affiliated with YouTube or Google.</p>
+    </footer>
+  </body>
+</html>
