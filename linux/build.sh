@@ -8,7 +8,9 @@
 # {channel, version, published, notes, linux:{url, sha256}} that UpdateService consumes.
 #
 # Usage: sh linux/build.sh [--no-ytdlp] [--channel stable|nightly]
-# Env:   YOMU_RELEASE_BASE  download base URL for the tarball asset
+# Env:   VERSION_OVERRIDE   version to stamp (tarball name, assembly version, manifest);
+#                           CI nightly builds pass e.g. 1.0.0-nightly.<run>
+#        YOMU_RELEASE_BASE  download base URL for the tarball asset
 #        YOMU_RELEASE_NOTES newline-separated release notes for the manifest
 #
 # Requires: dotnet SDK 8, and network access to fetch yt-dlp (skipped with --no-ytdlp).
@@ -40,6 +42,9 @@ cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 VERSION=$(grep -oE '<Version Condition="[^"]*">[^<]*' src/YomuPlayer.Avalonia/YomuPlayer.Avalonia.csproj | sed -E 's/.*>(.*)/\1/' | head -1)
 : "${VERSION:=1.3.1}"
+if [ -n "${VERSION_OVERRIDE:-}" ]; then
+    VERSION=$VERSION_OVERRIDE
+fi
 OUT="$ROOT/dist/YOMU-Player-$VERSION-linux-x64"
 ARCHIVE="$ROOT/dist/YOMU-Player-$VERSION-linux-x64.tar.gz"
 
@@ -48,7 +53,8 @@ rm -rf "$OUT"
 dotnet publish src/YomuPlayer.Avalonia/YomuPlayer.Avalonia.csproj \
     -c Release -r linux-x64 --self-contained true \
     -o "$OUT" \
-    -p:PublishSingleFile=false
+    -p:PublishSingleFile=false \
+    -p:Version="$VERSION"
 
 # Portable data dir next to the exe (workspace with --delete: target dir may not exist on first run)
 touch "$OUT/portable.marker"
