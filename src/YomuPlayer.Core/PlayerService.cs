@@ -16,7 +16,7 @@ public sealed class PlayerService : IDisposable
         _resolver = resolver;
         _player = player;
         Queue = queue ?? new PlaybackQueue();
-        _targetVolume = Math.Clamp(_player.Volume, 0, 100);
+        _targetVolume = _player.Volume > 0 ? Math.Clamp(_player.Volume, 0, 100) : 70;
         _player.Ended += OnEnded;
         _player.Error += OnPlayerError;
         _player.PositionChanged += OnPosition;
