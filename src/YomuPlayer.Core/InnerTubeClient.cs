@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -98,6 +99,36 @@ public sealed class InnerTubeClient : IDisposable
     // When signed in, every InnerTube call carries the account's access token. The provider refreshes it on demand
     // and returns null when signed out; a refresh failure must not break anonymous browsing, so it is swallowed.
     public Func<CancellationToken, Task<string?>>? AccessTokenProvider { get; set; }
+
+    // Full YouTube Music Cookie header (or bare SAPISID value) for cookie auth. This is the
+    // only account auth InnerTube accepts from third-party clients: OAuth Bearer tokens from
+    // desktop clients are rejected with 400 on every client (WEB_REMIX/ANDROID_MUSIC/WEB),
+    // while SAPISIDHASH cookie auth returns the account-personalized home/radio.
+    public Func<string?>? CookieHeaderProvider { get; set; }
+
+    // Extracts the SAPISID value from a full Cookie header ("A=1; SAPISID=xyz; B=2") or
+    // accepts a bare SAPISID value as-is.
+    public static string? ExtractSapisid(string? cookieHeader)
+    {
+        if (string.IsNullOrWhiteSpace(cookieHeader)) return null;
+        var trimmed = cookieHeader.Trim();
+        if (!trimmed.Contains('=') && !trimmed.Contains(';'))
+            return trimmed.Length > 0 ? trimmed : null;
+        foreach (var part in trimmed.Split(';'))
+        {
+            var pair = part.Trim();
+            if (pair.StartsWith("SAPISID=", StringComparison.Ordinal))
+                return pair["SAPISID=".Length..].Trim();
+        }
+        return null;
+    }
+
+    // SAPISIDHASH authorization value: "<unixSeconds>_<sha1(ts + ' ' + sapisid + ' ' + origin)>".
+    public static string ComputeSapisidHash(string sapisid, long unixSeconds)
+    {
+        var raw = $"{unixSeconds} {sapisid} {Origin}";
+        return $"{unixSeconds}_{Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant()}";
+    }
 
     public async Task<PlayerExtras> GetPlayerExtrasAsync(string videoId, CancellationToken ct = default)
     {
@@ -269,8 +300,11 @@ public sealed class InnerTubeClient : IDisposable
 
     private async Task<JsonNode> PostAsync(string path, JsonObject body, CancellationToken ct)
     {
+        var cookieHeader = CookieHeaderProvider?.Invoke();
+        var sapisid = cookieHeader is null ? null : ExtractSapisid(cookieHeader);
+
         string? token = null;
-        if (AccessTokenProvider is not null)
+        if (sapisid is null && AccessTokenProvider is not null)
         {
             try { token = await AccessTokenProvider(ct); }
             catch (OperationCanceledException) { throw; }
@@ -281,7 +315,15 @@ public sealed class InnerTubeClient : IDisposable
         {
             Content = new StringContent(body.ToJsonString(), Encoding.UTF8, new MediaTypeHeaderValue("application/json"))
         };
-        if (!string.IsNullOrEmpty(token))
+        if (sapisid is not null && cookieHeader is not null)
+        {
+            req.Headers.Authorization = new AuthenticationHeaderValue("SAPISIDHASH",
+                ComputeSapisidHash(sapisid, DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            req.Headers.TryAddWithoutValidation("Cookie", cookieHeader.Trim());
+            req.Headers.TryAddWithoutValidation("X-Goog-AuthUser", "0");
+            req.Headers.TryAddWithoutValidation("X-Origin", Origin);
+        }
+        else if (!string.IsNullOrEmpty(token))
         {
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             req.Headers.TryAddWithoutValidation("X-Goog-AuthUser", "0");
