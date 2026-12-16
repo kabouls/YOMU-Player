@@ -10,6 +10,8 @@ public sealed class VlcAudioPlayer : IAudioPlayer
     private readonly LibVLC _vlc;
     private readonly MediaPlayer _player;
     private Media? _media;
+    private float _rate = 1f;
+    private Equalizer? _equalizer;
 
     public VlcAudioPlayer()
     {
@@ -120,6 +122,42 @@ public sealed class VlcAudioPlayer : IAudioPlayer
         set => _player.Volume = Math.Clamp(value, 0, 100);
     }
 
+    public float Rate
+    {
+        get => _rate;
+        set
+        {
+            _rate = Math.Clamp(value, 0.25f, 4f);
+            try { _player.SetRate(_rate); } catch { }
+        }
+    }
+
+    public bool CompressorEnabled { get; set; }
+
+    public void SetEqualizerBands(float[]? bandsDb)
+    {
+        try
+        {
+            if (bandsDb is null || bandsDb.Length == 0)
+            {
+                _player.UnsetEqualizer();
+                _equalizer?.Dispose();
+                _equalizer = null;
+                return;
+            }
+
+            _equalizer ??= new Equalizer();
+            var count = (int)Math.Min(bandsDb.Length, _equalizer.BandCount);
+            for (var i = 0; i < count; i++)
+                _equalizer.SetAmp(Math.Clamp(bandsDb[i], -20f, 20f), (uint)i);
+            _player.SetEqualizer(_equalizer);
+        }
+        catch
+        {
+            // Equalizer is cosmetic: never let it break playback.
+        }
+    }
+
     public void Load(ResolvedStream stream)
     {
         _player.Stop();
@@ -127,8 +165,11 @@ public sealed class VlcAudioPlayer : IAudioPlayer
         var media = new Media(_vlc, new Uri(stream.Url));
         if (stream.Headers.TryGetValue("User-Agent", out var ua))
             media.AddOption($":http-user-agent={ua}");
+        if (CompressorEnabled)
+            media.AddOption(":audio-filter=compressor");
         _player.Media = media;
         _media = media;
+        try { _player.SetRate(_rate); } catch { }
         old?.Dispose();
     }
 
@@ -142,6 +183,7 @@ public sealed class VlcAudioPlayer : IAudioPlayer
         _player.Stop();
         _player.Dispose();
         _media?.Dispose();
+        _equalizer?.Dispose();
         _vlc.Dispose();
     }
 }

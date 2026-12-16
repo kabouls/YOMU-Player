@@ -17,4 +17,22 @@ public interface IAudioPlayer : IDisposable
     void Pause();
     void Stop();
     void Seek(TimeSpan position);
+
+    // Playback rate (podcast/audiobook speed). Default implementation is a no-op for
+    // backends without rate support.
+    float Rate
+    {
+        get => 1f;
+        set { }
+    }
+
+    // 10-band equalizer gains in dB (index 0 = lowest band), or null to bypass.
+    void SetEqualizerBands(float[]? bandsDb) { }
+
+    // Loudness leveling (dynamic range compression) applied to newly loaded media.
+    bool CompressorEnabled
+    {
+        get => false;
+        set { }
+    }
 }

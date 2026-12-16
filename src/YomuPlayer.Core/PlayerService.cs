@@ -16,6 +16,7 @@ public sealed class PlayerService : IDisposable
         _resolver = resolver;
         _player = player;
         Queue = queue ?? new PlaybackQueue();
+        _targetVolume = Math.Clamp(_player.Volume, 0, 100);
         _player.Ended += OnEnded;
         _player.Error += OnPlayerError;
         _player.PositionChanged += OnPosition;
@@ -89,20 +90,130 @@ public sealed class PlayerService : IDisposable
     public TimeSpan Position => _player.Position;
     public TimeSpan? Duration => _player.Duration;
 
+    // The user's chosen volume. Fades write the backend volume directly; this stays the
+    // ramp target so a fade never distorts what the user asked for.
+    private int _targetVolume = 70;
+
     public int Volume
     {
         get => _player.Volume;
         set
         {
             var volume = Math.Clamp(value, 0, 100);
+            _targetVolume = volume;
+            CancelFades(restoreVolume: false);
             if (volume == _player.Volume) return;
             _player.Volume = volume;
             VolumeChanged?.Invoke(volume);
         }
     }
 
+    // Crossfade length in seconds (0 = off): the outgoing track fades out over its last
+    // seconds and the incoming one fades in. Single-output fade, not a true overlap mix.
+    public int CrossfadeSeconds { get; set; }
+
+    // Playback speed for podcasts/audiobooks (0.5x - 2x in the UI; backend clamps wider).
+    public float PlaybackRate
+    {
+        get => _player.Rate;
+        set => _player.Rate = Math.Clamp(value, 0.25f, 4f);
+    }
+
+    // 10-band equalizer gains in dB, or null to bypass. Forwarded to the audio backend.
+    public void SetEqualizerBands(float[]? bandsDb) => _player.SetEqualizerBands(bandsDb);
+
+    // Loudness leveling (dynamic compression); applies to tracks loaded from now on.
+    public bool CompressorEnabled
+    {
+        get => _player.CompressorEnabled;
+        set => _player.CompressorEnabled = value;
+    }
+
+    private CancellationTokenSource? _fadeOutCts;
+    private CancellationTokenSource? _fadeInCts;
+    private bool _fadingOut;
+    private bool _wantFadeIn;
+
+    private void CancelFades(bool restoreVolume)
+    {
+        try { _fadeOutCts?.Cancel(); } catch { }
+        try { _fadeInCts?.Cancel(); } catch { }
+        _fadeOutCts = null;
+        _fadeInCts = null;
+        _fadingOut = false;
+        _wantFadeIn = false;
+        if (restoreVolume) _player.Volume = _targetVolume;
+    }
+
+    private void StartFadeOut(string videoId, TimeSpan duration)
+    {
+        _fadingOut = true;
+        _wantFadeIn = true;
+        var cts = _fadeOutCts = new CancellationTokenSource();
+        var seconds = Math.Max(1, CrossfadeSeconds);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!cts.Token.IsCancellationRequested)
+                {
+                    if (Queue.Current?.VideoId != videoId) break;
+                    var dur = Duration ?? duration;
+                    var remaining = (dur - _player.Position).TotalSeconds;
+                    if (remaining <= 0) break;
+                    var frac = Math.Clamp(remaining / seconds, 0, 1);
+                    _player.Volume = (int)Math.Round(_targetVolume * frac);
+                    await Task.Delay(100, cts.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        });
+    }
+
+    private void StartFadeIn()
+    {
+        _wantFadeIn = false;
+        var cts = _fadeInCts = new CancellationTokenSource();
+        var from = _player.Volume;
+        var to = _targetVolume;
+        var seconds = Math.Max(1, CrossfadeSeconds);
+        var started = DateTime.UtcNow;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!cts.Token.IsCancellationRequested)
+                {
+                    var frac = (DateTime.UtcNow - started).TotalSeconds / seconds;
+                    if (frac >= 1) break;
+                    _player.Volume = (int)Math.Round(from + (to - from) * Math.Max(0, frac));
+                    await Task.Delay(100, cts.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            finally
+            {
+                if (!cts.Token.IsCancellationRequested)
+                {
+                    try { _player.Volume = to; } catch (ObjectDisposedException) { }
+                }
+            }
+        });
+    }
+
     public Task PlayQueueAsync(IReadOnlyList<Track> tracks, int startIndex = 0)
     {
+        CancelFades(restoreVolume: true);
         Queue.Set(tracks, startIndex);
         _failStreak = 0;
         // Setting a queue is an explicit play of its start track, so the start track bypasses
@@ -168,6 +279,7 @@ public sealed class PlayerService : IDisposable
 
     public async Task NextAsync()
     {
+        CancelFades(restoreVolume: true);
         if (!Queue.MoveNext()) return;
         await PlayCurrentAsync();
     }
@@ -197,6 +309,7 @@ public sealed class PlayerService : IDisposable
 
     public async Task PreviousAsync()
     {
+        CancelFades(restoreVolume: true);
         if (_player.Position > TimeSpan.FromSeconds(3) || !Queue.MovePrevious())
         {
             _player.Seek(TimeSpan.Zero);
@@ -208,15 +321,21 @@ public sealed class PlayerService : IDisposable
 
     public void TogglePause()
     {
+        CancelFades(restoreVolume: true);
         if (_player.IsPlaying) _player.Pause();
         else _player.Play();
         StateChanged?.Invoke();
     }
 
-    public void Seek(TimeSpan position) => _player.Seek(position);
+    public void Seek(TimeSpan position)
+    {
+        CancelFades(restoreVolume: true);
+        _player.Seek(position);
+    }
 
     public void SeekRelative(TimeSpan delta)
     {
+        CancelFades(restoreVolume: true);
         var target = _player.Position + delta;
         if (target < TimeSpan.Zero) target = TimeSpan.Zero;
         var dur = _player.Duration ?? Queue.Current?.Duration;
@@ -226,6 +345,7 @@ public sealed class PlayerService : IDisposable
 
     public void SeekFraction(double fraction)
     {
+        CancelFades(restoreVolume: true);
         var dur = _player.Duration ?? Queue.Current?.Duration;
         if (dur is { } d) _player.Seek(TimeSpan.FromSeconds(d.TotalSeconds * Math.Clamp(fraction, 0, 0.99)));
     }
@@ -274,6 +394,7 @@ public sealed class PlayerService : IDisposable
 
     private void StopPlayback()
     {
+        CancelFades(restoreVolume: true);
         _loading = false;
         _player.Stop();
         TrackChanged?.Invoke(null);
@@ -343,6 +464,8 @@ public sealed class PlayerService : IDisposable
             _player.Load(stream);
             _player.Play();
             if (resumeAt is { } pos && pos > TimeSpan.Zero) _player.Seek(pos);
+            _fadingOut = false;
+            if (_wantFadeIn && !isRetry && CrossfadeSeconds > 0) StartFadeIn();
 
             StateChanged?.Invoke();
             _ = PrefetchNextAsync();
@@ -469,6 +592,18 @@ public sealed class PlayerService : IDisposable
     private void OnPosition(TimeSpan t)
     {
         if (t > TimeSpan.FromSeconds(2)) _failStreak = 0;
+
+        if (CrossfadeSeconds > 0 && !_fadingOut && _player.IsPlaying && Queue.Current is { } current)
+        {
+            var dur = Duration ?? current.Duration;
+            if (dur is { } d
+                && d > TimeSpan.FromSeconds(CrossfadeSeconds + 2)
+                && t >= d - TimeSpan.FromSeconds(CrossfadeSeconds)
+                && (Queue.PeekNext() is not null || Queue.Repeat != RepeatMode.Off || CanExtend))
+            {
+                StartFadeOut(current.VideoId, d);
+            }
+        }
     }
 
     public void Dispose()

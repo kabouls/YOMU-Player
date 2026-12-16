@@ -11,4 +11,9 @@ public sealed record PlayerExtras(string? LyricsBrowseId, string? RelatedBrowseI
 public sealed record LyricsText(string Text, string? Footer)
 {
     public bool IsEmpty => string.IsNullOrWhiteSpace(Text);
+
+    // Time-synced lines when a synced source (LRCLIB) had them; null for plain-text lyrics.
+    public IReadOnlyList<SyncedLine>? SyncedLines { get; init; }
 }
+
+public sealed record SyncedLine(TimeSpan Time, string Text);
