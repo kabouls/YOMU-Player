@@ -157,6 +157,9 @@ jobs:
 
           release = json.load(open(glob.glob("artifacts/windows/**/release-nightly.json", recursive=True)[0]))
           linux_manifest = json.load(open(glob.glob("artifacts/linux/**/nightly.json", recursive=True)[0]))
+          # release-nightly.json holds Windows paths - basename must split on backslashes too.
+          def win_name(p):
+              return p.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
           base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/nightly"
           notes = [line.strip() for line in os.environ.get("RELEASE_NOTES", "").splitlines() if line.strip()]
           manifest = {
@@ -165,11 +168,11 @@ jobs:
               "published": datetime.now(timezone.utc).isoformat(),
               "notes": notes,
               "setup": {
-                  "url": f"{base}/{os.path.basename(release['setup']['path'])}",
+                  "url": f"{base}/{win_name(release['setup']['path'])}",
                   "sha256": release["setup"]["sha256"],
               },
               "portable": {
-                  "url": f"{base}/{os.path.basename(release['portable']['path'])}",
+                  "url": f"{base}/{win_name(release['portable']['path'])}",
                   "sha256": release["portable"]["sha256"],
               },
               "linux": linux_manifest["linux"],
