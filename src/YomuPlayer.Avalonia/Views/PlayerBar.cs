@@ -30,7 +30,9 @@ public sealed class PlayerBar : UserControl
     // Asks the window to open the player page, or close it when it is already open.
     public event Action? TogglePlayerRequested;
 
-    private readonly ProgressBar _resolvingBar;
+    private readonly Border _loadingSegment;
+    private readonly DispatcherTimer _loadingSweep = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private DateTime _loadingStartedAt;
     private readonly Slider _positionSlider;
     private readonly global::Avalonia.Controls.Shapes.Path _playPauseIcon;
     private readonly ProgressBar _playRing;
@@ -81,16 +83,28 @@ public sealed class PlayerBar : UserControl
         barGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         barGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Seek bar along the top edge; indeterminate bar while a track is being prepared.
+        // Seek bar along the top edge. While a track is being prepared, a minimal 2px
+        // dash sweeps along the top edge (replaces the old full-width Fluent bar).
         var seekGrid = new Grid { Height = 32 };
-        _resolvingBar = new ProgressBar
+        _loadingSegment = new Border
         {
-            IsIndeterminate = true,
+            Height = 2,
+            Width = 56,
             IsVisible = false,
+            Background = Ui.AccentBrush,
+            Opacity = 0.5,
             VerticalAlignment = VerticalAlignment.Top,
-            Height = 3
+            HorizontalAlignment = HorizontalAlignment.Left
         };
-        seekGrid.Children.Add(_resolvingBar);
+        seekGrid.Children.Add(_loadingSegment);
+        _loadingSweep.Tick += (_, _) =>
+        {
+            var width = seekGrid.Bounds.Width;
+            if (width <= 56) return;
+            const double cycleMs = 1400;
+            var frac = ((DateTime.UtcNow - _loadingStartedAt).TotalMilliseconds % cycleMs) / cycleMs;
+            _loadingSegment.Margin = new Thickness(frac * (width - 56), 0, 0, 0);
+        };
         _positionSlider = new Slider
         {
             Minimum = 0,
@@ -367,7 +381,17 @@ public sealed class PlayerBar : UserControl
     {
         var loading = _player.IsLoading;
 
-        _resolvingBar.IsVisible = loading;
+        var wasLoading = _loadingSegment.IsVisible;
+        _loadingSegment.IsVisible = loading;
+        if (loading && !wasLoading)
+        {
+            _loadingStartedAt = DateTime.UtcNow;
+            _loadingSweep.Start();
+        }
+        else if (!loading)
+        {
+            _loadingSweep.Stop();
+        }
         _artScrim.IsVisible = loading;
         _artRing.IsVisible = loading;
         _playRing.IsVisible = loading;
