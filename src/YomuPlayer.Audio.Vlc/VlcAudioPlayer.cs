@@ -35,6 +35,42 @@ public sealed class VlcAudioPlayer : IAudioPlayer
         set => _player.Volume = Math.Clamp(value, 0, 100);
     }
 
+    public IReadOnlyList<AudioDeviceOption> GetAudioOutputDevices()
+    {
+        var devices = _player.AudioOutputDeviceEnum;
+        return devices is null
+            ? Array.Empty<AudioDeviceOption>()
+            : devices
+                .Where(device => !string.IsNullOrWhiteSpace(device.DeviceIdentifier))
+                .Select(device => new AudioDeviceOption(device.DeviceIdentifier!,
+                    string.IsNullOrWhiteSpace(device.Description) ? device.DeviceIdentifier! : device.Description!))
+                .DistinctBy(device => device.Id, StringComparer.Ordinal)
+                .ToArray();
+    }
+
+    public string? CurrentAudioOutputDeviceId
+    {
+        get
+        {
+            try { return _player.OutputDevice; }
+            catch { return null; }
+        }
+    }
+
+    public bool TrySetAudioOutputDevice(string? deviceId)
+    {
+        try
+        {
+            // LibVLC applies an explicit output-device change immediately, including during playback.
+            _player.SetOutputDevice(deviceId!, null);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public void Load(ResolvedStream stream)
     {
         _player.Stop();

@@ -32,6 +32,7 @@ public sealed class AppSettings
 
     public bool SkipLiteConfirm { get; set; }
     public int Volume { get; set; } = 70;
+    public string? AudioOutputDeviceId { get; set; }
     public int Quality { get; set; } = 1; // 0 High, 1 Balanced, 2 Data saver
     public bool Autoplay { get; set; } = true;
     public string? LastSeenVersion { get; set; }

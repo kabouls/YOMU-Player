@@ -1,5 +1,12 @@
 namespace YomuPlayer.Core;
 
+public sealed record AudioDeviceOption(string Id, string Name);
+
+public sealed record AudioDevicePickerState(
+    IReadOnlyList<AudioDeviceOption> Devices,
+    string? SelectedDeviceId,
+    string? Notice);
+
 public interface IAudioPlayer : IDisposable
 {
     // Events may fire on a native audio thread. Never call back into the player synchronously from a handler.
@@ -17,4 +24,8 @@ public interface IAudioPlayer : IDisposable
     void Pause();
     void Stop();
     void Seek(TimeSpan position);
+
+    IReadOnlyList<AudioDeviceOption> GetAudioOutputDevices() => Array.Empty<AudioDeviceOption>();
+    string? CurrentAudioOutputDeviceId => null;
+    bool TrySetAudioOutputDevice(string? deviceId) => false;
 }
