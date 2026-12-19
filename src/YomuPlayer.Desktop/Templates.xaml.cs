@@ -20,6 +20,18 @@ public sealed partial class Templates : ResourceDictionary
         if (FindByTag(row, "HoverPlay") is { } overlay) overlay.Opacity = 1;
     }
 
+    private void Row_GotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement row) return;
+        if (FindByTag(row, "HoverPlay") is { } overlay) overlay.Opacity = 1;
+    }
+
+    private void Row_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement row) return;
+        if (FindByTag(row, "HoverPlay") is { } overlay) overlay.Opacity = 0;
+    }
+
     private void Row_ContextRequested(UIElement sender, ContextRequestedEventArgs e)
     {
         if (sender is not FrameworkElement row) return;

@@ -278,26 +278,9 @@ public sealed partial class PlayerBar : UserControl
         ToolTipService.SetToolTip(TogglePlayerButton, open ? "Close player" : "Open player");
     }
 
-    // Only this PC exists today; the list is fed by AppServices so a phone/TV endpoint shows up without UI changes.
     private void DevicesButton_Click(object sender, RoutedEventArgs e)
     {
-        var flyout = new MenuFlyout();
-        foreach (var device in AppServices.Devices)
-        {
-            flyout.Items.Add(new MenuFlyoutItem
-            {
-                Text = device.IsLocal ? device.DeviceName + " (this device)" : device.DeviceName,
-                Icon = new FontIcon { Glyph = device.Kind == DeviceKind.Windows ? "\uE7F4" : "\uE772" },
-                IsEnabled = false
-            });
-        }
-        flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(new MenuFlyoutItem
-        {
-            Text = "Phone and TV control is coming with the mobile app",
-            IsEnabled = false
-        });
-        flyout.ShowAt(DevicesButton);
+        AudioDevicePicker.Show(DevicesButton);
     }
 
     private void MuteButton_Click(object sender, RoutedEventArgs e) => _player.ToggleMute();

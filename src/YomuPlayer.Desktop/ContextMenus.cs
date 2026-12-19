@@ -30,7 +30,7 @@ public static class ContextMenus
         {
             var mi = new MenuFlyoutItem { Text = text, IsEnabled = enabled };
             if (icon is not null) mi.Icon = icon;
-            else if (glyph is not null) mi.Icon = new FontIcon { Glyph = glyph };
+            else if (glyph is not null) mi.Icon = new FontIcon { Glyph = glyph, FontSize = 16 };
             mi.Click += async (_, _) =>
             {
                 try { await run(); }

@@ -509,21 +509,9 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private async void LiteDevices_Click(object sender, RoutedEventArgs e)
+    private void LiteDevices_Click(object sender, RoutedEventArgs e)
     {
-        var names = string.Join("\n", AppServices.Devices.Select(d => d.DeviceName));
-        await Dialogs.ShowAsync(new ContentDialog
-        {
-            Title = "Playback devices",
-            Content = new TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(names)
-                    ? "This PC"
-                    : "This PC\n" + names,
-                TextWrapping = TextWrapping.Wrap
-            },
-            CloseButtonText = "Close"
-        });
+        AudioDevicePicker.Show(LiteDevices);
     }
 
     private async void LiteSettings_Click(object sender, RoutedEventArgs e)

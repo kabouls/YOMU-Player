@@ -18,7 +18,8 @@
     <DataTemplate x:Key="CardTemplate" x:DataType="local:ItemVM">
         <Button DataContext="{x:Bind}" Command="{x:Bind ActivateCommand}" Padding="8" Background="Transparent" BorderThickness="0"
                 CornerRadius="10" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
-                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited" ContextRequested="Row_ContextRequested">
+                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited"
+                GotFocus="Row_GotFocus" LostFocus="Row_LostFocus" ContextRequested="Row_ContextRequested">
             <StackPanel Width="160" Spacing="6">
                 <Grid Width="160" Height="170">
                     <Border Height="4" Margin="24,0,24,0" VerticalAlignment="Top" CornerRadius="3"
@@ -33,7 +34,7 @@
                     <Grid Height="160" VerticalAlignment="Bottom" IsHitTestVisible="False">
                         <Grid Tag="HoverPlay" Opacity="0" IsHitTestVisible="False" Visibility="{x:Bind PlayOverlayVisibility}">
                         <Grid.OpacityTransition>
-                            <ScalarTransition />
+                            <ScalarTransition Duration="0:0:0.12" />
                         </Grid.OpacityTransition>
                         <Border Background="#66000000" CornerRadius="{x:Bind ArtRadius}" />
                         <Border Width="44" Height="44" CornerRadius="22" Background="#CC000000"
@@ -66,7 +67,8 @@
     <DataTemplate x:Key="ListItemTemplate" x:DataType="local:ItemVM">
         <Button DataContext="{x:Bind}" Command="{x:Bind ActivateCommand}" Padding="8,6" Background="Transparent" BorderThickness="0"
                 CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited" ContextRequested="Row_ContextRequested">
+                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited"
+                GotFocus="Row_GotFocus" LostFocus="Row_LostFocus" ContextRequested="Row_ContextRequested">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="48" />
@@ -82,7 +84,7 @@
                     </Border>
                     <Grid Tag="HoverPlay" Opacity="0" IsHitTestVisible="False" Visibility="{x:Bind PlayOverlayVisibility}">
                         <Grid.OpacityTransition>
-                            <ScalarTransition />
+                            <ScalarTransition Duration="0:0:0.12" />
                         </Grid.OpacityTransition>
                         <Border Background="#66000000" CornerRadius="{x:Bind SmallArtRadius}" />
                         <Border Width="28" Height="28" CornerRadius="14" Background="#CC000000"
@@ -119,7 +121,8 @@
     <DataTemplate x:Key="QuickRowTemplate" x:DataType="local:ItemVM">
         <Button DataContext="{x:Bind}" Command="{x:Bind ActivateCommand}" Padding="8,6" Background="Transparent" BorderThickness="0"
                 CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited" ContextRequested="Row_ContextRequested">
+                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited"
+                GotFocus="Row_GotFocus" LostFocus="Row_LostFocus" ContextRequested="Row_ContextRequested">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="48" />
@@ -134,7 +137,7 @@
                     </Border>
                     <Grid Tag="HoverPlay" Opacity="0" IsHitTestVisible="False" Visibility="{x:Bind PlayOverlayVisibility}">
                         <Grid.OpacityTransition>
-                            <ScalarTransition />
+                            <ScalarTransition Duration="0:0:0.12" />
                         </Grid.OpacityTransition>
                         <Border Background="#66000000" CornerRadius="{x:Bind SmallArtRadius}" />
                         <Border Width="28" Height="28" CornerRadius="14" Background="#CC000000"
@@ -183,7 +186,8 @@
     <DataTemplate x:Key="TrackRowTemplate" x:DataType="local:TrackVM">
         <Button DataContext="{x:Bind}" Command="{x:Bind PlayCommand}" Padding="8,6" Background="Transparent" BorderThickness="0"
                 CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited" ContextRequested="Row_ContextRequested">
+                PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited"
+                GotFocus="Row_GotFocus" LostFocus="Row_LostFocus" ContextRequested="Row_ContextRequested">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="36" />
@@ -202,7 +206,7 @@
                     </Border>
                     <Grid Tag="HoverPlay" Opacity="0" IsHitTestVisible="False">
                         <Grid.OpacityTransition>
-                            <ScalarTransition />
+                            <ScalarTransition Duration="0:0:0.12" />
                         </Grid.OpacityTransition>
                         <Border Background="#66000000" CornerRadius="6" />
                         <Border Width="28" Height="28" CornerRadius="14" Background="#CC000000"
