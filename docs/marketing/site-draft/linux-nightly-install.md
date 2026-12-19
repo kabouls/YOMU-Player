@@ -9,11 +9,21 @@ layout: default
 
 YOMU Player is an unofficial YouTube Music desktop client with a portable Linux x64 nightly package. Linux stable releases are planned but not currently available. Nightly builds are rolling prereleases and may have rough edges.
 
+## Quick install
+
+Paste this into a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kabouls/YOMU-Player/linux-port/linux/install.sh | bash
+```
+
+This downloads the latest Linux x64 nightly, verifies its SHA-256, installs or updates `~/YOMU-Player` while preserving app data, adds **YOMU Player** to your application launcher with its icon, creates the `YomuPlayer` command, and refreshes KDE/GNOME caches. Re-run the same command any time to update to the newest nightly.
+
 ## Requirement
 
-The system must provide `libvlc.so.5` at runtime. Examples include `vlc-libs` on Fedora/Bazzite and `libvlc5` on Debian/Ubuntu. Package names can differ by distribution and release.
+The system must provide `libvlc.so.5` at runtime. Examples include `vlc-libs` on Fedora/Bazzite and `libvlc5` on Debian/Ubuntu. Package names can differ by distribution and release. The installer checks for it and prints the exact command if it is missing.
 
-## Download and launch
+## Manual install
 
 1. Open the [YOMU nightly release](https://github.com/kabouls/YOMU-Player/releases/tag/nightly).
 2. Download the Linux x64 `.tar.gz` asset and extract it.
