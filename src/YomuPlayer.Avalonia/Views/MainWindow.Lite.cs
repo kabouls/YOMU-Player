@@ -141,7 +141,7 @@ public sealed partial class MainWindow
             Minimum = 0,
             Maximum = 100,
             Value = 70,
-            Height = 36,
+            Height = 32,
             MinWidth = 0,
             VerticalAlignment = VerticalAlignment.Center
         };

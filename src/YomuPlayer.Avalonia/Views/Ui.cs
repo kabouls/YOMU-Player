@@ -38,6 +38,17 @@ public static class Ui
         slider.Resources["SliderThumbBackground"] = White;
         slider.Resources["SliderThumbBackgroundPointerOver"] = White;
         slider.Resources["SliderThumbBackgroundPressed"] = White;
+
+        // Fluent's horizontal Slider template reserves 15 px above and 15 px below the 20 px
+        // thumb (50 px total). Our compact bars are 32 px tall, so that template either clipped
+        // the thumb or pushed the track below the row centre. Use 6 px margins: 6 + 20 + 6 = 32,
+        // which keeps the 20 px circular thumb fully visible and vertically centred.
+        slider.Resources["SliderPreContentMargin"] = new GridLength(6);
+        slider.Resources["SliderPostContentMargin"] = new GridLength(6);
+        slider.Resources["SliderHorizontalHeight"] = 32.0;
+        slider.Resources["SliderHorizontalThumbWidth"] = 20.0;
+        slider.Resources["SliderHorizontalThumbHeight"] = 20.0;
+        slider.Resources["SliderThumbCornerRadius"] = new CornerRadius(10);
     }
 
     public static TextBlock Text(string text, double size = 14, FontWeight weight = FontWeight.Normal,

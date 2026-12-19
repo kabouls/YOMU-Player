@@ -280,7 +280,7 @@ public sealed class PlayerBar : UserControl
         _volumeSlider = new Slider
         {
             Width = 104,
-            Height = 36,
+            Height = 32,
             VerticalAlignment = VerticalAlignment.Center,
             Minimum = 0,
             Maximum = 100,
@@ -773,7 +773,7 @@ public sealed class PlayerBar : UserControl
             var bands = AppSettings.Current.EqBands;
             var slider = new Slider
             {
-                Height = 28,
+                Height = 32,
                 Minimum = -12,
                 Maximum = 12,
                 TickFrequency = 0.5,
