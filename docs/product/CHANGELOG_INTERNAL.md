@@ -4,6 +4,29 @@
 yet in public stable releases. User-facing in-app changelog: `changelog.json` (bundled by
 `tools/build-channel.ps1`). Last audited: 2026-12-16.*
 
+## 2026-12-19 — Responsive UI pass, accessible accent, context-menu icons, audio output picker
+
+- Both frontends: long-title rows constrain titles with explicit badges, action/header rows
+  wrap, dialogs fit narrow/short windows, title/player bars adapt, and PlayerPage handles
+  short heights. Lite mode now uses a centered transport strip and star-sized queue so
+  420×360 does not clip.
+- Windows Desktop: custom `WrapPanel`/`DialogSizing` helpers; AdaptiveTrigger breakpoints on
+  Home, Search, Collection, Artist and PlayerBar; reduced-motion handling via
+  `UISettings.AnimationsEnabled`; Profile padding 28,8,28,24 and 72 px avatar.
+- Linux Avalonia: title rows constrained, hand cursors/focus-visible play overlay, filter
+  chips wrap, recent-history cards responsive, track rows hide the Album column when narrow,
+  dialogs scroll/fit owner window, Profile inputs stretch up to 340 px, duplicate
+  Check-for-updates removed, manual Genres picker restored on Home with genre recommendation
+  shelf (Linux lane re-enabled; runtime verification pending).
+- Accent fill changed from `#FF0033` to `#E0002D` across both platforms (including embedded
+  OAuth pages) for WCAG AA small-text contrast; references updated.
+- Linux parity restored: context-menu icons using Material Symbols, and the audio output
+  device picker (`AudioDevicePicker.cs`, LibVLC enumeration/selection, persisted choice in
+  `AppSettings.AudioOutputDeviceId`, system default + future devices section) wired from
+  PlayerBar and Lite mode. Linux solution builds with 0 errors (5 warnings).
+- Not runtime verified: Windows build/runtime (no Windows host); Linux visual/accessibility
+  and playback/Lite memory checks remain outstanding.
+
 ## 2026-12-16 — Lite mode dimension correction
 
 - Corrected the documented Lite window size from 420×228 to 420×360 logical pixels on both

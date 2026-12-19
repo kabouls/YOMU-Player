@@ -3,7 +3,7 @@
 **YOMU Player is an independent YouTube Music desktop app for Windows and Linux.** Search and browse music, stream audio, manage a playback queue, and use account library features from a desktop client without embedding the YouTube Music website.
 
 <p align="center">
-  <a href="https://github.com/kabouls/YOMU-Player/releases/latest"><img src="https://img.shields.io/badge/Windows-Stable-FF0033?style=for-the-badge&logo=windows&logoColor=white" alt="Windows stable download"></a>
+  <a href="https://github.com/kabouls/YOMU-Player/releases/latest"><img src="https://img.shields.io/badge/Windows-Stable-E0002D?style=for-the-badge&logo=windows&logoColor=white" alt="Windows stable download"></a>
   &nbsp;
   <a href="https://github.com/kabouls/YOMU-Player/releases/tag/nightly"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-Nightly-111111?style=for-the-badge&logo=github&logoColor=white" alt="Windows and Linux nightly downloads"></a>
 </p>

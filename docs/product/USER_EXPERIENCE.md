@@ -10,7 +10,7 @@ Companions: [FEATURES.md](FEATURES.md) (status per feature) ·
    Linux), real media integration (SMTC/MPRIS), no web metaphors.
 2. **Snappy or nothing** — virtualized shelves/lists, bounded caches, debounced saves,
    lazy lyrics. Perceived speed is a feature.
-3. **Quiet chrome** — near-black surfaces, single crimson accent (#FF0033 family), artwork
+3. **Quiet chrome** — near-black surfaces, single crimson accent (#E0002D family), artwork
    provides color. Indicators are small and local: 2 px loading dash, small rings on
    play/artwork while resolving, slim error bar, update chip.
 4. **Explicit beats automatic** — user clicks always win over filters/fades; manual
@@ -20,7 +20,7 @@ Companions: [FEATURES.md](FEATURES.md) (status per feature) ·
 
 | Page | Purpose | Key interactions |
 |---|---|---|
-| **Home** | Linux: account shelves (cookie-connected), "Because you liked X", "From your session", Liked Music preview (signed-in). Windows: YTM browse shelves, For You/session shelves, and a genre recommendation shelf. | Shelf edge chevrons (Linux); For You shuffle toggle + Refresh; empty-state hint when nothing connected/played |
+| **Home** | Linux: account shelves (cookie-connected), "Because you liked X", "From your session", optional manual genre shelf, Liked Music preview (signed-in). Windows: YTM browse shelves, For You/session shelves, and a genre recommendation shelf. | Shelf edge chevrons (Linux); Genres picker, For You shuffle toggle + Refresh; empty-state hint when nothing connected/played |
 | **Library** | Liked Music, playlists, subscriptions, recently played (local) | CRUD playlists via dialogs; clear history |
 | **Search** | YTM search + live suggestions | Type filters; Enter opens results; pasted links route by `LinkParser` |
 | **Collection** | Album/playlist detail | Fixed header + virtualized tracks, Load more, play/shuffle-from-row |
@@ -33,13 +33,20 @@ Companions: [FEATURES.md](FEATURES.md) (status per feature) ·
 
 - Seek slider (top edge, loading dash sweeps above it only while resolving), transport,
   shuffle/repeat, like/dislike (signed-in), time readout, volume (icon mute + slider,
-  scroll-to-adjust), devices button (placeholder — local device only today).
+  scroll-to-adjust), devices button (opens the **Audio device** picker: System default + LibVLC outputs; remote Phone/TV section is future-only).
 - **Playback settings flyout**: audio quality radios, autoplay toggle, sleep timer
   (Off/5–60 min + live countdown), track-change notifications, crossfade length, playback
   speed, normalize toggle, EQ (enable + preset + 10 sliders −12…+12 dB), dynamic tint,
   keep-on-top. (Linux flyout is scrollable; Windows flyout predates most of these.)
 - Sliders everywhere use the app accent (crimson progress, faint track, white thumb),
-  not the Fluent system blue.
+  not the Fluent system blue. The accent family was shifted to `#E0002D` so small white
+  text meets WCAG AA contrast.
+- Layouts wrap/adapt from the 640×480 minimum window (including the open sidebar) through
+  maximised/4K and DPI scaling, and the 420×360 Lite window: action rows, headers, cards,
+  dialogs, title/player bars and Lite transport use responsive breakpoints rather than fixed
+  widths. Runtime visual verification of these responsive states remains outstanding.
+- Context menus on both platforms use 16 px icons; track cards reveal their hover/focus play
+  affordance on keyboard focus (Windows honours system reduced-motion).
 
 ## Key flows
 
@@ -79,7 +86,8 @@ Companions: [FEATURES.md](FEATURES.md) (status per feature) ·
 ## Known UX gaps
 
 - Linux Lite mode exists but lacks Windows' full trim parity checks in this audit.
-- Devices button is a placeholder (local endpoint only) — no LAN/phone UI.
+- Remote phone/TV/LAN playback is planned — the Available devices section is informational only.
+- Windows runtime visual/accessibility checks and Linux full-playback/Lite memory profiling remain outstanding.
 - Home is intentionally sparse without cookie + likes + session (hint text explains why).
 - Settings depth (EQ sliders, integration credentials) lives in flyout/Profile — no
   dedicated Settings page on either platform.

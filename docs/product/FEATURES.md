@@ -19,6 +19,7 @@ B = both. Marketing claims may only use "Implemented & verified" rows.*
 | Crossfade 0/3/5/8/12 s (single-output fade out/in) | B (Core); L UI | Implemented & verified (L playback test) | `PlayerService.StartFadeOut/In` |
 | 10-band EQ + presets | B (backend); L UI | Implemented & verified (playback test) | `IAudioPlayer.SetEqualizerBands`, `VlcAudioPlayer` |
 | Volume normalization (LibVLC compressor filter) | B (backend); L UI | Implemented & verified (playback test) | `IAudioPlayer.CompressorEnabled` |
+| Audio output device selector (LibVLC enumeration, system default, persisted choice) | B UI | Implemented, not fully verified (Linux build passing; runtime selection not re-tested) | `IAudioPlayer.GetAudioOutputDevices/TrySetAudioOutputDevice`, `VlcAudioPlayer.cs`, `Views/AudioDevicePicker.cs` |
 | Podcast resume positions (≥15 min tracks) | L | Implemented, not fully verified | `PodcastResumeService.cs` |
 | Sleep timer 5–60 min, 10 s fade → pause → restore | L UI | Implemented, not fully verified (no timed end-to-end run) | `PlayerBar.cs:UpdateSleepTimer` |
 | Keyboard/media shortcuts in window | B | Implemented & verified | Avalonia `MainWindow.cs:1075ff`; Windows hooks (below) |
@@ -34,8 +35,7 @@ B = both. Marketing claims may only use "Implemented & verified" rows.*
 | YTM Home shelves (`FEmusic_home`) | W: shown without cookie gate; L: shown only with cookie | Implemented, not fully verified live (personalization needs user's cookie) | W/L `HomePage.LoadMoreShelvesAsync`, `InnerTubeClient.PostAsync` |
 | "Because you liked X" shelf (liked-artist frequency, seed rotation, ≤2/artist cap) | B | Implemented & verified (logic read + payloads observed) | `AppServices.GetForYouShelvesAsync/PickForYou` |
 | "From your session" shelf | B | Implemented & verified | `HomePage.SessionHistoryShelf` |
-| Genre/mood shelf on Home | W | Implemented, not fully verified | `Desktop/HomePage.xaml.cs`, `Desktop/AppServices.cs:GetGenreRecommendationShelfAsync` |
-| Genre/mood shelf on Home | L | **Removed** 2026-12-16 (product decision: no regional shelves) | `Avalonia/HomePage.cs` no longer calls `GetGenreRecommendationShelfAsync` |
+| Genre/mood shelf on Home + manual Genres picker | B | Implemented, not fully verified | `Desktop/HomePage.xaml.cs`, `Avalonia/HomePage.cs:GenresAsync`, `AppServices.GetGenreRecommendationShelfAsync` |
 | Song radio + endless autoplay extension + next-stream prefetch | B | Implemented & verified | `PlayerService.ExtendFromRadioAsync/PrefetchNextAsync`, `AppServices.MixRadio` |
 | Related page, artist pages, collections, explore/moods browse | B | Implemented & verified | `BrowseAsync`, `PlayerExtras` |
 
