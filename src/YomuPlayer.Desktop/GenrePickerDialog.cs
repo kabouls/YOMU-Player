@@ -20,16 +20,15 @@ public sealed class GenrePickerDialog : ContentDialog
         {
             ItemsSource = genres,
             DisplayMemberPath = nameof(MediaItem.Title),
-            SelectionMode = ListViewSelectionMode.Single,
-            Height = 340,
-            MinWidth = 320
+            SelectionMode = ListViewSelectionMode.Single
         };
         _list.SelectedItem = genres.FirstOrDefault(g =>
             string.Equals(g.BrowseId, selectedBrowseId, StringComparison.Ordinal));
 
-        Content = new StackPanel
+        var body = new StackPanel
         {
             Spacing = 8,
+            MaxWidth = 360,
             Children =
             {
                 new TextBlock
@@ -40,6 +39,13 @@ public sealed class GenrePickerDialog : ContentDialog
                 _list
             }
         };
+        Content = body;
+
+        DialogSizing.Fit(this, body, size =>
+        {
+            body.Width = Math.Clamp(size.Width - 96, 200, 360);
+            _list.Height = Math.Clamp(size.Height - 320, 100, 340);
+        });
     }
 
     public MediaItem? SelectedGenre => _list.SelectedItem as MediaItem;

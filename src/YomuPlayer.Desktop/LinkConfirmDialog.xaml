@@ -6,7 +6,7 @@
     CloseButtonText="Cancel"
     DefaultButton="Primary">
 
-    <Grid ColumnSpacing="18" MinWidth="440">
+    <Grid x:Name="Body" ColumnSpacing="18" MaxWidth="440">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />

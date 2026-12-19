@@ -339,15 +339,17 @@ public sealed partial class PlayerPage : Page
         if (width <= 0) return;
 
         var narrow = width < 760;
+        var shortHeight = height is > 0 and < 360;
         if (_narrow != narrow)
         {
             _narrow = narrow;
             if (narrow)
             {
-                TopRow.Height = new GridLength(55, GridUnitType.Star);
-                BottomRow.Height = new GridLength(45, GridUnitType.Star);
+                TopRow.Height = new GridLength(shortHeight ? 45 : 55, GridUnitType.Star);
+                BottomRow.Height = new GridLength(shortHeight ? 55 : 45, GridUnitType.Star);
                 LeftColumn.Width = new GridLength(1, GridUnitType.Star);
                 RightColumn.Width = new GridLength(0);
+                Layout.Padding = new Thickness(16, 4, 16, 6);
 
                 Grid.SetRow(LeftPane, 0);
                 Grid.SetColumn(LeftPane, 0);
@@ -363,6 +365,7 @@ public sealed partial class PlayerPage : Page
                 BottomRow.Height = new GridLength(0);
                 LeftColumn.Width = new GridLength(1, GridUnitType.Star);
                 RightColumn.Width = new GridLength(400);
+                Layout.Padding = new Thickness(24, 4, 24, 6);
 
                 Grid.SetRow(LeftPane, 0);
                 Grid.SetColumn(LeftPane, 0);
@@ -372,6 +375,15 @@ public sealed partial class PlayerPage : Page
                 Grid.SetColumnSpan(RightPane, 1);
                 RightPane.Margin = new Thickness(0);
             }
+        }
+        else if (narrow)
+        {
+            // Keep the queue reachable when the window is short (for example at high DPI).
+            var top = shortHeight ? 45 : 55;
+            if (TopRow.Height.Value != top || TopRow.Height.GridUnitType != GridUnitType.Star)
+                TopRow.Height = new GridLength(top, GridUnitType.Star);
+            if (BottomRow.Height.Value != (100 - top) || BottomRow.Height.GridUnitType != GridUnitType.Star)
+                BottomRow.Height = new GridLength(100 - top, GridUnitType.Star);
         }
 
         FitArt();
@@ -429,7 +441,7 @@ public sealed partial class PlayerPage : Page
         var height = LeftPane.ActualHeight;
         if (width <= 0 || height <= 0) return;
 
-        var size = Math.Max(120, Math.Min(width, height) - 8);
+        var size = Math.Max(64, Math.Min(width, height) - 8);
         if (Math.Abs(ArtHost.Width - size) < 1) return;
         ArtHost.Width = size;
         ArtHost.Height = size;

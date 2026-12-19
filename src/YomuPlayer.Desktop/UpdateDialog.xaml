@@ -8,14 +8,18 @@
     CloseButtonText="Later"
     DefaultButton="Primary">
 
-    <StackPanel Spacing="12" MinWidth="440" MaxWidth="560">
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <FontIcon Glyph="&#xE895;" FontSize="18" Foreground="#FFE8E8E8" />
-            <TextBlock x:Name="VersionText" Style="{ThemeResource SubtitleTextBlockStyle}" />
-        </StackPanel>
-        <TextBlock x:Name="DateText" Style="{ThemeResource CaptionTextBlockStyle}"
+    <StackPanel x:Name="Body" Spacing="12" MaxWidth="480">
+        <Grid ColumnSpacing="10" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE895;" FontSize="18" Foreground="#FFE8E8E8" VerticalAlignment="Center" />
+            <TextBlock x:Name="VersionText" Grid.Column="1" TextWrapping="Wrap" Style="{ThemeResource SubtitleTextBlockStyle}" />
+        </Grid>
+        <TextBlock x:Name="DateText" TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="NotesScroll" MaxHeight="240" VerticalScrollBarVisibility="Auto">
             <TextBlock x:Name="NotesText" TextWrapping="Wrap" LineHeight="20" />
         </ScrollViewer>
         <ProgressBar x:Name="Progress" Visibility="Collapsed" />

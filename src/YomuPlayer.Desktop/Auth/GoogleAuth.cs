@@ -336,7 +336,7 @@ public sealed class GoogleAuth
           main{max-width:520px;padding:32px;text-align:center}
           h1{font-size:28px;margin:0 0 12px} p{color:#b8b8b8;line-height:1.5}
           .button{display:inline-block;margin-top:8px;padding:10px 18px;border-radius:20px;
-            background:#ff0033;color:#fff;text-decoration:none;font-weight:600}
+            background:#e0002d;color:#fff;text-decoration:none;font-weight:600}
           .muted{font-size:12px;color:#777}
         </style></head><body><main><h1>{{title}}</h1>{{body}}</main></body></html>
         """;

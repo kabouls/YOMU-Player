@@ -8,23 +8,30 @@
     <Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="28,8,28,24" Spacing="8">
-                <TextBlock x:Name="PageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
+                <TextBlock x:Name="PageTitle" Style="{ThemeResource TitleTextBlockStyle}"
+                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
 
-                <StackPanel x:Name="RegionPanel" Orientation="Horizontal" Spacing="10" Visibility="Collapsed"
-                            VerticalAlignment="Center" Margin="0,0,0,4">
+                <Grid x:Name="RegionPanel" ColumnSpacing="10" Visibility="Collapsed"
+                      VerticalAlignment="Center" Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock Text="Region" VerticalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <ComboBox x:Name="RegionBox" Width="280" SelectionChanged="RegionBox_SelectionChanged" />
-                </StackPanel>
+                    <ComboBox x:Name="RegionBox" Grid.Column="1" MaxWidth="280" MinWidth="0"
+                              HorizontalAlignment="Stretch" SelectionChanged="RegionBox_SelectionChanged" />
+                </Grid>
 
                 <TextBlock x:Name="EmptyText" Text="Nothing to show here." Visibility="Collapsed"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                 <ItemsControl ItemsSource="{x:Bind Shelves}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="local:ShelfVM">
                             <StackPanel Spacing="6" Margin="0,12,0,8">
                                 <TextBlock Text="{x:Bind Title}" Visibility="{x:Bind TitleVisibility}"
+                                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                            Style="{ThemeResource SubtitleTextBlockStyle}" />
 
                                 <local:ShelfScroller Visibility="{x:Bind CardsVisibility}"
@@ -36,7 +43,7 @@
                                                ItemTemplate="{StaticResource QuickRowTemplate}"
                                                Visibility="{x:Bind ListVisibility}">
                                     <ItemsRepeater.Layout>
-                                        <UniformGridLayout Orientation="Horizontal" MinItemWidth="340"
+                                        <UniformGridLayout Orientation="Horizontal" MinItemWidth="300"
                                                            MinItemHeight="64" MinRowSpacing="4" MinColumnSpacing="12"
                                                            ItemsStretch="Fill" />
                                     </ItemsRepeater.Layout>

@@ -13,6 +13,11 @@ public sealed partial class UpdateDialog : ContentDialog
     {
         InitializeComponent();
         _info = info;
+        DialogSizing.Fit(this, Body, size =>
+        {
+            Body.Width = Math.Clamp(size.Width - 96, 220, 480);
+            NotesScroll.MaxHeight = Math.Clamp(size.Height - 300, 80, 240);
+        });
         VersionText.Text = $"Version {info.Version}";
         DateText.Text = $"{AppPaths.ProductName}  ·  {info.Channel} channel  ·  {info.Published.LocalDateTime:g}";
         NotesText.Text = info.Notes.Count > 0 ? info.NotesText : "No release notes were provided.";

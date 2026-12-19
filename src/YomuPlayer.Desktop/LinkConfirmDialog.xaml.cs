@@ -10,6 +10,7 @@ public sealed partial class LinkConfirmDialog : ContentDialog
     public LinkConfirmDialog(LinkPreview preview)
     {
         InitializeComponent();
+        DialogSizing.Fit(this, Body, size => Body.Width = Math.Clamp(size.Width - 96, 220, 440));
 
         Title = preview.Kind switch
         {

@@ -95,6 +95,7 @@ public sealed partial class ProfilePage : Page
             block.Children.Add(new TextBlock
             {
                 Text = $"Version {entry.Version}  ·  {entry.Date}  ·  {entry.Channel}",
+                TextWrapping = TextWrapping.Wrap,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
             });
             foreach (var note in entry.Notes)

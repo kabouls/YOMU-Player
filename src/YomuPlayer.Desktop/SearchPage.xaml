@@ -6,13 +6,38 @@
     xmlns:local="using:YomuPlayer.Desktop">
 
     <Grid Padding="28,8,28,0" RowSpacing="8">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="HeroWide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="720" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="HeroCompact">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="HeroGrid.ColumnSpacing" Value="0" />
+                        <Setter Target="HeroGrid.RowSpacing" Value="12" />
+                        <Setter Target="HeroArtBorder.(Grid.Column)" Value="0" />
+                        <Setter Target="HeroArtBorder.(Grid.Row)" Value="0" />
+                        <Setter Target="HeroInfo.(Grid.Column)" Value="0" />
+                        <Setter Target="HeroInfo.(Grid.Row)" Value="1" />
+                        <Setter Target="HeroInfo.(Grid.ColumnSpan)" Value="2" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="PageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
+        <TextBlock x:Name="PageTitle" Style="{ThemeResource TitleTextBlockStyle}"
+                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
 
         <!-- Filter tags: All by default; pick any number, colored like the result tags -->
         <ScrollViewer Grid.Row="1" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
@@ -38,7 +63,11 @@
                     <Border CornerRadius="14" Padding="20"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                        <Grid ColumnSpacing="24">
+                        <Grid x:Name="HeroGrid" ColumnSpacing="24" RowSpacing="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -48,7 +77,7 @@
                                     <ImageBrush x:Name="HeroArt" Stretch="UniformToFill" />
                                 </Border.Background>
                             </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                            <StackPanel x:Name="HeroInfo" Grid.Column="1" VerticalAlignment="Center" Spacing="8" MinWidth="0">
                                 <Border x:Name="HeroPill" HorizontalAlignment="Left" CornerRadius="4" Padding="8,3">
                                     <TextBlock x:Name="HeroKind" FontSize="11" FontWeight="SemiBold"
                                                CharacterSpacing="60" Foreground="White" />
@@ -56,8 +85,9 @@
                                 <TextBlock x:Name="HeroTitle" Style="{ThemeResource TitleLargeTextBlockStyle}"
                                            TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                 <TextBlock x:Name="HeroSubtitle" TextWrapping="Wrap"
+                                           TextTrimming="CharacterEllipsis"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                                <local:WrapPanel Spacing="10" Margin="0,6,0,0">
                                     <Button x:Name="HeroPrimary" Click="HeroPrimary_Click"
                                             Style="{StaticResource AccentButtonStyle}" Padding="20,10" Foreground="White">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -79,7 +109,7 @@
                                             <TextBlock Text="Open artist" />
                                         </StackPanel>
                                     </Button>
-                                </StackPanel>
+                                </local:WrapPanel>
                             </StackPanel>
                         </Grid>
                     </Border>

@@ -9,7 +9,7 @@
     DefaultButton="Primary"
     PrimaryButtonClick="OnPrimaryButtonClick">
 
-    <StackPanel Width="380" Spacing="8">
+    <StackPanel x:Name="Body" Spacing="8" MaxWidth="380">
         <TextBox x:Name="NameBox" Header="Playlist name" PlaceholderText="My playlist" />
         <TextBlock x:Name="ErrorText" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#FFE8E8E8" />
     </StackPanel>

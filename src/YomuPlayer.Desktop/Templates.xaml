@@ -94,14 +94,18 @@
                     </Grid>
                 </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                    <StackPanel Orientation="Horizontal" Spacing="0">
+                    <Grid ColumnSpacing="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind Title}" MaxLines="2" TextWrapping="Wrap"
                                    TextTrimming="CharacterEllipsis" />
-                        <Border Style="{StaticResource ExplicitBadgeStyle}"
+                        <Border Grid.Column="1" Style="{StaticResource ExplicitBadgeStyle}"
                                 Visibility="{x:Bind ExplicitVisibility}">
                             <TextBlock Text="E" FontSize="9" Foreground="#B8B8B8" />
                         </Border>
-                    </StackPanel>
+                    </Grid>
                     <TextBlock Text="{x:Bind Subtitle}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                Style="{ThemeResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -147,14 +151,18 @@
                     </Grid>
                 </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                    <StackPanel Orientation="Horizontal" Spacing="0">
+                    <Grid ColumnSpacing="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind Title}" MaxLines="2" TextWrapping="Wrap"
                                    TextTrimming="CharacterEllipsis" />
-                        <Border Style="{StaticResource ExplicitBadgeStyle}"
+                        <Border Grid.Column="1" Style="{StaticResource ExplicitBadgeStyle}"
                                 Visibility="{x:Bind ExplicitVisibility}">
                             <TextBlock Text="E" FontSize="9" Foreground="#B8B8B8" />
                         </Border>
-                    </StackPanel>
+                    </Grid>
                     <TextBlock Text="{x:Bind Subtitle}" MaxLines="1" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                Style="{ThemeResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -216,21 +224,25 @@
                     </Grid>
                 </Grid>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="0">
+                    <Grid ColumnSpacing="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind Title}" MaxLines="2" TextWrapping="Wrap"
                                    TextTrimming="CharacterEllipsis" />
-                        <Border Style="{StaticResource ExplicitBadgeStyle}"
+                        <Border Grid.Column="1" Style="{StaticResource ExplicitBadgeStyle}"
                                 Visibility="{x:Bind ExplicitVisibility}">
                             <TextBlock Text="E" FontSize="9" Foreground="#B8B8B8" />
                         </Border>
-                    </StackPanel>
+                    </Grid>
                     <TextBlock Text="{x:Bind Subtitle}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                Style="{ThemeResource CaptionTextBlockStyle}" Visibility="{x:Bind PlainSubtitleVisibility}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ItemsControl ItemsSource="{x:Bind Artists}" Visibility="{x:Bind LinksVisibility}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="4" />
+                                <local:WrapPanel Orientation="Horizontal" Spacing="4" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>

@@ -10,6 +10,7 @@
         <DataTemplate x:Key="HomeShelfTemplate" x:DataType="local:ShelfVM">
             <StackPanel Spacing="6" Margin="0,12,0,8">
                 <TextBlock Text="{x:Bind Title}" Visibility="{x:Bind TitleVisibility}"
+                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                            Style="{ThemeResource SubtitleTextBlockStyle}" />
 
                 <local:ShelfScroller Visibility="{x:Bind CardsVisibility}"
@@ -20,7 +21,7 @@
                                ItemTemplate="{StaticResource QuickRowTemplate}"
                                Visibility="{x:Bind ListVisibility}">
                     <ItemsRepeater.Layout>
-                        <UniformGridLayout Orientation="Horizontal" MinItemWidth="340"
+                        <UniformGridLayout Orientation="Horizontal" MinItemWidth="300"
                                            MinItemHeight="64" MinRowSpacing="4" MinColumnSpacing="12"
                                            ItemsStretch="Fill" />
                     </ItemsRepeater.Layout>
@@ -39,29 +40,55 @@
     </Page.Resources>
 
     <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="HomeWide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="760" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="HomeCompact">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="ForYouActions.(Grid.Row)" Value="1" />
+                        <Setter Target="ForYouActions.(Grid.Column)" Value="0" />
+                        <Setter Target="ForYouActions.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="ForYouActions.HorizontalAlignment" Value="Left" />
+                        <Setter Target="ForYouActions.Margin" Value="0,8,0,0" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="28,8,28,24" Spacing="8">
                 <TextBlock Text="Home" Style="{ThemeResource TitleTextBlockStyle}" />
 
                 <StackPanel x:Name="ForYouPanel" Visibility="Collapsed" Spacing="4">
                     <Grid ColumnSpacing="12" Margin="0,4,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2">
+                        <StackPanel Spacing="2" MinWidth="0">
                             <TextBlock Text="For You" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                            <TextBlock Text="Built from your Liked Music"
+                            <TextBlock Text="Built from your Liked Music" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <local:WrapPanel x:Name="ForYouActions" Grid.Column="1" Spacing="8"
+                                         HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button Content="Genres" Click="Genres_Click"
                                     ToolTipService.ToolTip="Pick a YouTube Music genre for a Home row" />
                             <ToggleButton x:Name="ShuffleToggle" Content="Shuffle" Click="ShuffleToggle_Click"
                                           ToolTipService.ToolTip="Shuffle the For You shelves" />
                             <Button Content="Refresh" Click="Refresh_Click" />
-                        </StackPanel>
+                        </local:WrapPanel>
                     </Grid>
 
                     <StackPanel x:Name="ForYouLoading" Orientation="Horizontal" Spacing="8"
@@ -73,7 +100,7 @@
 
                     <ItemsControl ItemsSource="{x:Bind ForYouShelves}"
                                   ItemTemplate="{StaticResource HomeShelfTemplate}" />
-                    <TextBlock x:Name="ForYouEmpty" Text="Like songs to build this page."
+                    <TextBlock x:Name="ForYouEmpty" Text="Like songs to build this page." TextWrapping="Wrap"
                                Visibility="Collapsed"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
@@ -84,10 +111,13 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Liked Music" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                        <Button Grid.Column="1" Content="See all" Click="SeeAllLiked_Click" />
+                        <TextBlock Text="Liked Music" TextWrapping="Wrap"
+                                   Style="{ThemeResource SubtitleTextBlockStyle}" />
+                        <Button Grid.Column="1" Content="See all" Click="SeeAllLiked_Click"
+                                VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock x:Name="LikedEmpty" Text="No liked songs yet." Visibility="Collapsed"
+                    <TextBlock x:Name="LikedEmpty" Text="No liked songs yet." TextWrapping="Wrap"
+                               Visibility="Collapsed"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ListView x:Name="LikedList" ItemsSource="{x:Bind LikedRows}"
                               ItemTemplate="{StaticResource TrackRowTemplate}"

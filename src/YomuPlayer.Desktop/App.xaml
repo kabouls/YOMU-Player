@@ -79,14 +79,15 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <!-- YouTube Music red replaces the Windows accent everywhere (buttons, sliders, selection, focus) -->
-            <Color x:Key="SystemAccentColor">#FFFF0033</Color>
-            <Color x:Key="SystemAccentColorLight1">#FFFF1F4B</Color>
-            <Color x:Key="SystemAccentColorLight2">#FFFF0033</Color>
-            <Color x:Key="SystemAccentColorLight3">#FFFF5A78</Color>
-            <Color x:Key="SystemAccentColorDark1">#FFE6002E</Color>
-            <Color x:Key="SystemAccentColorDark2">#FFCC0029</Color>
-            <Color x:Key="SystemAccentColorDark3">#FFB30024</Color>
+            <!-- Accessible crimson accent. White text on the base and all tints stays >= 4.5:1
+                 (WCAG AA), unlike the old #FF0033 red at 3.96:1. -->
+            <Color x:Key="SystemAccentColor">#FFE0002D</Color>
+            <Color x:Key="SystemAccentColorLight1">#FFD6002B</Color>
+            <Color x:Key="SystemAccentColorLight2">#FFD11F3F</Color>
+            <Color x:Key="SystemAccentColorLight3">#FFC81E3A</Color>
+            <Color x:Key="SystemAccentColorDark1">#FFCC0029</Color>
+            <Color x:Key="SystemAccentColorDark2">#FFB30024</Color>
+            <Color x:Key="SystemAccentColorDark3">#FF9E1028</Color>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

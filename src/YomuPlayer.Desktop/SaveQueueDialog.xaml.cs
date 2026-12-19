@@ -14,6 +14,11 @@ public sealed partial class SaveQueueDialog : ContentDialog
         _tracks = tracks;
         InitializeComponent();
         if (!string.IsNullOrWhiteSpace(title)) Title = title;
+        DialogSizing.Fit(this, Body, size =>
+        {
+            Body.Width = Math.Clamp(size.Width - 96, 200, 460);
+            PlaylistList.Height = Math.Clamp(size.Height - 330, 80, 230);
+        });
         Loaded += OnLoaded;
     }
 

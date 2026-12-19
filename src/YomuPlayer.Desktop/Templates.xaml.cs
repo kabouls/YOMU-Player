@@ -7,9 +7,38 @@ namespace YomuPlayer.Desktop;
 
 public sealed partial class Templates : ResourceDictionary
 {
+    private static Windows.UI.ViewManagement.UISettings? _motionSettings;
+
     public Templates()
     {
         InitializeComponent();
+    }
+
+    private static bool AnimationsEnabled
+    {
+        get
+        {
+            try
+            {
+                return (_motionSettings ??= new Windows.UI.ViewManagement.UISettings()).AnimationsEnabled;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+    }
+
+    // The hover/focus fades use a 120 ms ScalarTransition. When Windows animations are turned off,
+    // remove the transition before changing opacity so hover/focus feedback is instant.
+    private static void SetOverlayOpacity(FrameworkElement overlay, double opacity)
+    {
+        if (!AnimationsEnabled)
+        {
+            try { overlay.OpacityTransition = null!; }
+            catch { /* no transition available */ }
+        }
+        overlay.Opacity = opacity;
     }
 
     // Hovering a song shows a play button over its art. Stream warm-up is deliberately not started on
@@ -17,19 +46,19 @@ public sealed partial class Templates : ResourceDictionary
     private void Row_PointerEntered(object sender, PointerRoutedEventArgs e)
     {
         if (sender is not FrameworkElement row) return;
-        if (FindByTag(row, "HoverPlay") is { } overlay) overlay.Opacity = 1;
+        if (FindByTag(row, "HoverPlay") is { } overlay) SetOverlayOpacity(overlay, 1);
     }
 
     private void Row_GotFocus(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement row) return;
-        if (FindByTag(row, "HoverPlay") is { } overlay) overlay.Opacity = 1;
+        if (FindByTag(row, "HoverPlay") is { } overlay) SetOverlayOpacity(overlay, 1);
     }
 
     private void Row_LostFocus(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement row) return;
-        if (FindByTag(row, "HoverPlay") is { } overlay) overlay.Opacity = 0;
+        if (FindByTag(row, "HoverPlay") is { } overlay) SetOverlayOpacity(overlay, 0);
     }
 
     private void Row_ContextRequested(UIElement sender, ContextRequestedEventArgs e)
@@ -52,7 +81,7 @@ public sealed partial class Templates : ResourceDictionary
     private void Row_PointerExited(object sender, PointerRoutedEventArgs e)
     {
         if (sender is not FrameworkElement row) return;
-        if (FindByTag(row, "HoverPlay") is { } overlay) overlay.Opacity = 0;
+        if (FindByTag(row, "HoverPlay") is { } overlay) SetOverlayOpacity(overlay, 0);
     }
 
     private static FrameworkElement? FindByTag(DependencyObject root, string tag)

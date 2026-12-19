@@ -16,10 +16,21 @@
                 <VisualStateGroup>
                     <VisualState x:Name="Wide">
                         <VisualState.StateTriggers>
-                            <AdaptiveTrigger MinWindowWidth="900" />
+                            <AdaptiveTrigger MinWindowWidth="1000" />
                         </VisualState.StateTriggers>
                     </VisualState>
                     <VisualState x:Name="Narrow">
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="560" />
+                        </VisualState.StateTriggers>
+                        <VisualState.Setters>
+                            <Setter Target="VolumePanel.Visibility" Value="Collapsed" />
+                            <Setter Target="TimeText.Visibility" Value="Collapsed" />
+                            <Setter Target="ShuffleToggle.Visibility" Value="Collapsed" />
+                            <Setter Target="DevicesButton.Visibility" Value="Collapsed" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Compact">
                         <VisualState.StateTriggers>
                             <AdaptiveTrigger MinWindowWidth="0" />
                         </VisualState.StateTriggers>
@@ -28,6 +39,10 @@
                             <Setter Target="TimeText.Visibility" Value="Collapsed" />
                             <Setter Target="ShuffleToggle.Visibility" Value="Collapsed" />
                             <Setter Target="DevicesButton.Visibility" Value="Collapsed" />
+                            <Setter Target="RatingPanel.Visibility" Value="Collapsed" />
+                            <Setter Target="RepeatButton.Visibility" Value="Collapsed" />
+                            <Setter Target="BarRow.Padding" Value="8,2,8,8" />
+                            <Setter Target="BarRow.ColumnSpacing" Value="8" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -50,7 +65,7 @@
                 </Slider>
             </Grid>
 
-            <Grid Grid.Row="1" Padding="16,2,16,12" ColumnSpacing="16">
+            <Grid x:Name="BarRow" Grid.Row="1" Padding="16,2,16,12" ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -83,10 +98,14 @@
                 <!-- Now playing. Clicking it opens the full player page, like YouTube Music. -->
                 <Button x:Name="NowPlayingButton" Grid.Column="1" Click="NowPlayingButton_Click"
                         Background="Transparent" BorderThickness="0" Padding="6" CornerRadius="8"
-                        HorizontalAlignment="Left" HorizontalContentAlignment="Left" VerticalAlignment="Center"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"
                         ToolTipService.ToolTip="Open now playing"
                         AutomationProperties.AutomationId="NowPlayingButton">
-                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <Grid Width="52" Height="52">
                             <Border CornerRadius="6">
                                 <Border.Background>
@@ -97,48 +116,61 @@
                             <ProgressRing x:Name="ArtRing" Width="26" Height="26" IsActive="False" Visibility="Collapsed"
                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
-                        <StackPanel VerticalAlignment="Center" MaxWidth="420">
-                            <TextBlock x:Name="NowTitle" Text="Nothing playing" TextTrimming="CharacterEllipsis"
+                        <Grid Grid.Column="1" VerticalAlignment="Center" MaxWidth="420"
+                              HorizontalAlignment="Stretch">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="NowTitle" Text="Nothing playing" TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis"
                                        AutomationProperties.AutomationId="NowTitle"
                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock x:Name="NowArtist" TextTrimming="CharacterEllipsis"
+                            <Grid Grid.Row="1" ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="NowArtist" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                            AutomationProperties.AutomationId="NowArtist"
                                            Style="{ThemeResource CaptionTextBlockStyle}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <Border x:Name="NowExplicitBadge" Visibility="Collapsed" BorderThickness="1"
-                                        BorderBrush="#8A8A8A" CornerRadius="2" Padding="3,0"
+                                <Border x:Name="NowExplicitBadge" Grid.Column="1" Visibility="Collapsed"
+                                        BorderThickness="1" BorderBrush="#8A8A8A" CornerRadius="2" Padding="3,0"
                                         VerticalAlignment="Center">
                                     <TextBlock Text="E" FontSize="9" Foreground="#B8B8B8" />
                                 </Border>
-                            </StackPanel>
-                        </StackPanel>
-                    </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Grid>
                 </Button>
 
                 <!-- Extras -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <Button x:Name="LikeButton" Click="LikeButton_Click" Style="{StaticResource SubtleButtonStyle}"
-                            Width="40" Height="44" Visibility="Collapsed" IsEnabled="False"
-                            ToolTipService.ToolTip="Like this song"
-                            AutomationProperties.AutomationId="LikeButton">
-                        <Grid Width="20" Height="20">
-                            <FontIcon x:Name="LikeIcon" Glyph="&#xE8E1;" FontSize="16" Foreground="White" Opacity="0.55" />
-                            <FontIcon x:Name="LikeFilledIcon" Glyph="&#xF3BF;" FontSize="16"
-                                      Foreground="White" Visibility="Collapsed" />
-                        </Grid>
-                    </Button>
-                    <Button x:Name="DislikeButton" Click="DislikeButton_Click" Style="{StaticResource SubtleButtonStyle}"
-                            Width="40" Height="44" Visibility="Collapsed" IsEnabled="False"
-                            ToolTipService.ToolTip="Dislike this song"
-                            AutomationProperties.AutomationId="DislikeButton">
-                        <Grid Width="20" Height="20">
-                            <FontIcon x:Name="DislikeIcon" Glyph="&#xE8E0;" FontSize="16" Foreground="White"
-                                      Opacity="0.55" />
-                            <FontIcon x:Name="DislikeFilledIcon" Glyph="&#xF3C0;" FontSize="16"
-                                      Foreground="White" Visibility="Collapsed" />
-                        </Grid>
-                    </Button>
+                    <StackPanel x:Name="RatingPanel" Orientation="Horizontal" Spacing="4"
+                                VerticalAlignment="Center">
+                        <Button x:Name="LikeButton" Click="LikeButton_Click" Style="{StaticResource SubtleButtonStyle}"
+                                Width="40" Height="44" Visibility="Collapsed" IsEnabled="False"
+                                ToolTipService.ToolTip="Like this song"
+                                AutomationProperties.AutomationId="LikeButton">
+                            <Grid Width="20" Height="20">
+                                <FontIcon x:Name="LikeIcon" Glyph="&#xE8E1;" FontSize="16" Foreground="White" Opacity="0.55" />
+                                <FontIcon x:Name="LikeFilledIcon" Glyph="&#xF3BF;" FontSize="16"
+                                          Foreground="White" Visibility="Collapsed" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="DislikeButton" Click="DislikeButton_Click" Style="{StaticResource SubtleButtonStyle}"
+                                Width="40" Height="44" Visibility="Collapsed" IsEnabled="False"
+                                ToolTipService.ToolTip="Dislike this song"
+                                AutomationProperties.AutomationId="DislikeButton">
+                            <Grid Width="20" Height="20">
+                                <FontIcon x:Name="DislikeIcon" Glyph="&#xE8E0;" FontSize="16" Foreground="White"
+                                          Opacity="0.55" />
+                                <FontIcon x:Name="DislikeFilledIcon" Glyph="&#xF3C0;" FontSize="16"
+                                          Foreground="White" Visibility="Collapsed" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
                     <Button x:Name="DevicesButton" Click="DevicesButton_Click" Style="{StaticResource SubtleButtonStyle}"
                             Width="44" Height="44" ToolTipService.ToolTip="Playback devices"
                             AutomationProperties.AutomationId="DevicesButton">

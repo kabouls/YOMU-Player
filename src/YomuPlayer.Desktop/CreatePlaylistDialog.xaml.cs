@@ -8,6 +8,7 @@ public sealed partial class CreatePlaylistDialog : ContentDialog
     public CreatePlaylistDialog()
     {
         InitializeComponent();
+        DialogSizing.Fit(this, Body, size => Body.Width = Math.Clamp(size.Width - 96, 200, 380));
         Loaded += (_, _) => NameBox.Focus(FocusState.Programmatic);
     }
 

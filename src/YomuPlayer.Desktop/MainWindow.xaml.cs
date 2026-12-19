@@ -122,8 +122,16 @@ public sealed partial class MainWindow : Window
             _ = CheckForUpdatesAsync(manual: false);
             _ = ShowPostUpdateChangelogAsync();
         };
-        AppTitleBar.Loaded += (_, _) => UpdateTitleBarRegions();
-        AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarRegions();
+        AppTitleBar.Loaded += (_, _) =>
+        {
+            UpdateTitleBarLayout();
+            UpdateTitleBarRegions();
+        };
+        AppTitleBar.SizeChanged += (_, _) =>
+        {
+            UpdateTitleBarLayout();
+            UpdateTitleBarRegions();
+        };
         SearchBox.SizeChanged += (_, _) => UpdateTitleBarRegions();
         ContentFrame.Navigated += ContentFrame_Navigated;
 
@@ -405,6 +413,7 @@ public sealed partial class MainWindow : Window
         _liteRatingTrackId = null;
         _liteRatingCts?.Cancel();
         UpdateLite();
+        UpdateTitleBarLayout();
         UpdateTitleBarRegions();
         AppServices.TrimForLite();
         MemoryTrimmer.Start();
@@ -436,6 +445,7 @@ public sealed partial class MainWindow : Window
         Bar.SetActive(true);
 
         PopBlankPage();
+        UpdateTitleBarLayout();
         UpdateTitleBarRegions();
     }
 
@@ -1147,18 +1157,21 @@ public sealed partial class MainWindow : Window
         foreach (var note in notes)
             content.Children.Add(new TextBlock { Text = "•  " + note, TextWrapping = TextWrapping.Wrap });
 
+        var scroll = new ScrollViewer
+        {
+            Content = content,
+            MaxHeight = 420,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
         var dialog = new ContentDialog
         {
             Title = "What's new",
-            Content = new ScrollViewer
-            {
-                Content = content,
-                MaxHeight = 420,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-            },
+            Content = scroll,
             CloseButtonText = "Close",
             DefaultButton = ContentDialogButton.Close
         };
+        DialogSizing.Fit(dialog, scroll, size =>
+            scroll.MaxHeight = Math.Clamp(size.Height - 260, 100, 420));
 
         await Dialogs.ShowAsync(dialog);
         settings.LastSeenVersion = current;
@@ -1306,6 +1319,27 @@ public sealed partial class MainWindow : Window
     // ---- custom title bar ----
 
     // Keeps the search box and buttons clickable inside the draggable title bar, and leaves room for the caption buttons.
+    private void UpdateTitleBarLayout()
+    {
+        var width = AppTitleBar.ActualWidth;
+        if (width <= 0) return;
+
+        var compact = width < 760;
+        var tiny = width < 520;
+
+        WordmarkText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        SearchBox.MinWidth = tiny ? 72 : compact ? 140 : 240;
+        SearchBox.Margin = compact ? new Thickness(4, 0, 4, 0) : new Thickness(16, 0, 16, 0);
+
+        // Keep the update affordance visible when the title bar is tight, but drop the label at tiny widths.
+        UpdateChipText.Visibility = tiny ? Visibility.Collapsed : Visibility.Visible;
+        UpdateChipText.Text = compact ? "Update" : "Update available";
+        UpdateChip.Padding = tiny
+            ? new Thickness(6, 0, 6, 0)
+            : compact ? new Thickness(8, 0, 8, 0) : new Thickness(12, 0, 12, 0);
+        UpdateChip.Margin = compact ? new Thickness(4, 0, 2, 0) : new Thickness(6, 0, 2, 0);
+    }
+
     private void UpdateTitleBarRegions()
     {
         if (AppTitleBar.XamlRoot is null) return;

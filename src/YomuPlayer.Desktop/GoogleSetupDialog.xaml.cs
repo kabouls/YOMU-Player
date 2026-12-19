@@ -9,6 +9,11 @@ public sealed partial class GoogleSetupDialog : ContentDialog
     public GoogleSetupDialog()
     {
         InitializeComponent();
+        DialogSizing.Fit(this, Body, size =>
+        {
+            Body.Width = Math.Clamp(size.Width - 96, 220, 480);
+            BodyScroll.MaxHeight = Math.Clamp(size.Height - 220, 120, 420);
+        });
     }
 
     public string ClientId => ClientIdBox.Text.Trim();

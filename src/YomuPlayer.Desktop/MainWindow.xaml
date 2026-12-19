@@ -35,13 +35,13 @@
                 </Button>
                 <Button x:Name="UpdateChip" Click="UpdateChip_Click" Visibility="Collapsed"
                         Height="32" Padding="12,0" CornerRadius="16" Margin="6,0,2,0"
-                        Background="#33FF0033" BorderThickness="1" BorderBrush="#66FF0033"
+                        Background="#33E0002D" BorderThickness="1" BorderBrush="#66E0002D"
                         Foreground="White" VerticalAlignment="Center"
                         ToolTipService.ToolTip="Update available"
                         AutomationProperties.AutomationId="UpdateChip">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE895;" FontSize="12" Foreground="White" />
-                        <TextBlock Text="Update available" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                        <TextBlock x:Name="UpdateChipText" Text="Update available" FontSize="12" FontWeight="SemiBold" Foreground="White" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="BackButton" Click="BackButton_Click" Style="{StaticResource SubtleButtonStyle}"
@@ -61,7 +61,7 @@
                 </StackPanel>
             </Button>
 
-            <AutoSuggestBox x:Name="SearchBox" Grid.Column="1" MinWidth="240" MaxWidth="560"
+            <AutoSuggestBox x:Name="SearchBox" Grid.Column="1" MinWidth="140" MaxWidth="560"
                             AutomationProperties.AutomationId="SearchBox"
                             HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0"
                             PlaceholderText="Search, or paste a YouTube Music link  ( / )" QueryIcon="Find"
@@ -136,71 +136,68 @@
         <!-- Lite mode: nothing but the essentials -->
         <Grid x:Name="LitePanel" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" Padding="20,8,26,14"
               Background="#000000">
-            <StackPanel VerticalAlignment="Top" Spacing="8">
-                <StackPanel>
-                    <TextBlock x:Name="LiteTitle" Text="Nothing playing" TextTrimming="CharacterEllipsis"
-                               FontSize="16" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="LiteArtist" TextTrimming="CharacterEllipsis" FontSize="12"
-                               Style="{ThemeResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-                <Grid ColumnSpacing="0" HorizontalAlignment="Stretch">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ToggleButton Grid.Column="0" x:Name="LiteShuffle" Click="LiteShuffle_Click" Width="40" Height="40"
-                                  HorizontalAlignment="Center" MinWidth="0" Padding="0" Background="Transparent" BorderThickness="0">
-                        <FontIcon Glyph="&#xE8B1;" />
-                    </ToggleButton>
-                    <Button Grid.Column="1" Click="LitePrev_Click" Style="{StaticResource SubtleButtonStyle}"
-                            Width="40" Height="40" Padding="0" HorizontalAlignment="Center">
-                        <FontIcon Glyph="&#xE892;" FontSize="14" />
-                    </Button>
-                    <Button Grid.Column="2" x:Name="LitePlayPause" Click="LitePlayPause_Click" Style="{StaticResource AccentButtonStyle}"
-                            Width="44" Height="44" CornerRadius="22" Padding="0" Foreground="White"
-                            HorizontalAlignment="Center">
-                        <FontIcon x:Name="LitePlayIcon" Glyph="&#xE768;" Foreground="White" FontSize="16" />
-                    </Button>
-                    <Button Grid.Column="3" Click="LiteNext_Click" Style="{StaticResource SubtleButtonStyle}"
-                            Width="40" Height="40" Padding="0" HorizontalAlignment="Center">
-                        <FontIcon Glyph="&#xE893;" FontSize="14" />
-                    </Button>
-                    <Button Grid.Column="4" x:Name="LiteRepeat" Click="LiteRepeat_Click" Style="{StaticResource SubtleButtonStyle}"
-                            Width="40" Height="40" Padding="0" HorizontalAlignment="Center">
-                        <FontIcon x:Name="LiteRepeatIcon" Glyph="&#xE8EE;" FontSize="14" Opacity="0.5" />
-                    </Button>
-                    <Button Grid.Column="5" x:Name="LiteLike" Click="LiteLike_Click" Style="{StaticResource SubtleButtonStyle}"
-                            Width="34" Height="34" MinWidth="0" Padding="0" Visibility="Collapsed" IsEnabled="False"
-                            HorizontalAlignment="Center" ToolTipService.ToolTip="Like this song"
-                            AutomationProperties.AutomationId="LiteLike">
-                        <Grid Width="20" Height="20">
-                            <FontIcon x:Name="LiteLikeIcon" Glyph="&#xE8E1;" FontSize="15"
-                                      Foreground="White" Opacity="0.55" />
-                            <FontIcon x:Name="LiteLikeFilledIcon" Glyph="&#xF3BF;" FontSize="15"
-                                      Foreground="White" Visibility="Collapsed" />
-                        </Grid>
-                    </Button>
-                    <Button Grid.Column="6" x:Name="LiteDislike" Click="LiteDislike_Click" Style="{StaticResource SubtleButtonStyle}"
-                            Width="34" Height="34" MinWidth="0" Padding="0" Visibility="Collapsed" IsEnabled="False"
-                            HorizontalAlignment="Center" ToolTipService.ToolTip="Dislike this song"
-                            AutomationProperties.AutomationId="LiteDislike">
-                        <Grid Width="20" Height="20">
-                            <FontIcon x:Name="LiteDislikeIcon" Glyph="&#xE8E0;" FontSize="15"
-                                      Foreground="White" Opacity="0.55" />
-                            <FontIcon x:Name="LiteDislikeFilledIcon" Glyph="&#xF3C0;" FontSize="15"
-                                      Foreground="White" Visibility="Collapsed" />
-                        </Grid>
-                    </Button>
-                </Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="0">
+                <TextBlock x:Name="LiteTitle" Text="Nothing playing" TextTrimming="CharacterEllipsis"
+                           FontSize="16" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Name="LiteArtist" TextTrimming="CharacterEllipsis" FontSize="12"
+                           Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center"
+                        Margin="0,8,0,0">
+                <ToggleButton x:Name="LiteShuffle" Click="LiteShuffle_Click" Width="40" Height="40"
+                              VerticalAlignment="Center" MinWidth="0" Padding="0" Background="Transparent" BorderThickness="0">
+                    <FontIcon Glyph="&#xE8B1;" />
+                </ToggleButton>
+                <Button Click="LitePrev_Click" Style="{StaticResource SubtleButtonStyle}"
+                        Width="40" Height="40" Padding="0" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE892;" FontSize="14" />
+                </Button>
+                <Button x:Name="LitePlayPause" Click="LitePlayPause_Click" Style="{StaticResource AccentButtonStyle}"
+                        Width="44" Height="44" CornerRadius="22" Padding="0" Foreground="White"
+                        VerticalAlignment="Center">
+                    <FontIcon x:Name="LitePlayIcon" Glyph="&#xE768;" Foreground="White" FontSize="16" />
+                </Button>
+                <Button Click="LiteNext_Click" Style="{StaticResource SubtleButtonStyle}"
+                        Width="40" Height="40" Padding="0" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE893;" FontSize="14" />
+                </Button>
+                <Button x:Name="LiteRepeat" Click="LiteRepeat_Click" Style="{StaticResource SubtleButtonStyle}"
+                        Width="40" Height="40" Padding="0" VerticalAlignment="Center">
+                    <FontIcon x:Name="LiteRepeatIcon" Glyph="&#xE8EE;" FontSize="14" Opacity="0.5" />
+                </Button>
+                <Button x:Name="LiteLike" Click="LiteLike_Click" Style="{StaticResource SubtleButtonStyle}"
+                        Width="34" Height="34" MinWidth="0" Padding="0" Visibility="Collapsed" IsEnabled="False"
+                        VerticalAlignment="Center" ToolTipService.ToolTip="Like this song"
+                        AutomationProperties.AutomationId="LiteLike">
+                    <Grid Width="20" Height="20">
+                        <FontIcon x:Name="LiteLikeIcon" Glyph="&#xE8E1;" FontSize="15"
+                                  Foreground="White" Opacity="0.55" />
+                        <FontIcon x:Name="LiteLikeFilledIcon" Glyph="&#xF3BF;" FontSize="15"
+                                  Foreground="White" Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+                <Button x:Name="LiteDislike" Click="LiteDislike_Click" Style="{StaticResource SubtleButtonStyle}"
+                        Width="34" Height="34" MinWidth="0" Padding="0" Visibility="Collapsed" IsEnabled="False"
+                        VerticalAlignment="Center" ToolTipService.ToolTip="Dislike this song"
+                        AutomationProperties.AutomationId="LiteDislike">
+                    <Grid Width="20" Height="20">
+                        <FontIcon x:Name="LiteDislikeIcon" Glyph="&#xE8E0;" FontSize="15"
+                                  Foreground="White" Opacity="0.55" />
+                        <FontIcon x:Name="LiteDislikeFilledIcon" Glyph="&#xF3C0;" FontSize="15"
+                                  Foreground="White" Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+            </StackPanel>
 
-                <!-- Volume fills the left side; device/settings stay on the right. -->
-                <Grid ColumnSpacing="8" HorizontalAlignment="Stretch">
+            <!-- Volume fills the left side; device/settings stay on the right. -->
+            <Grid Grid.Row="2" ColumnSpacing="8" HorizontalAlignment="Stretch" Margin="0,8,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -245,7 +242,7 @@
                     </StackPanel>
                 </Grid>
 
-                <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto"
+                <ScrollViewer Grid.Row="3" MinHeight="0" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="LiteUpNext" ItemsSource="{x:Bind LiteUpNextRows}">
                         <ItemsControl.ItemTemplate>
@@ -274,7 +271,6 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
-            </StackPanel>
         </Grid>
     </Grid>
 </Window>
