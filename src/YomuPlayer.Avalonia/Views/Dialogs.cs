@@ -61,12 +61,15 @@ public class DialogWindow : Window
             CloseButton = close;
         }
 
-        var primary = Ui.Button(primaryText, () => { }, accent: true);
-        primary.Click += (_, _) => OnPrimaryClicked(primary);
-        primary.Margin = new Thickness(0, 0, 0, 4);
-        buttons.Children.Add(primary);
-        PrimaryButton = primary;
-        if (primaryIsDefault) primary.IsDefault = true;
+        if (!string.IsNullOrEmpty(primaryText))
+        {
+            var primary = Ui.Button(primaryText, () => { }, accent: true);
+            primary.Click += (_, _) => OnPrimaryClicked(primary);
+            primary.Margin = new Thickness(0, 0, 0, 4);
+            buttons.Children.Add(primary);
+            PrimaryButton = primary;
+            if (primaryIsDefault) primary.IsDefault = true;
+        }
 
         root.Children.Add(buttons);
         // The scroll host lets tall dialogs (Google setup, update notes, long playlist lists) fit
@@ -80,7 +83,7 @@ public class DialogWindow : Window
         Closing += (_, e) => { if (!AllowClose) e.Cancel = true; };
     }
 
-    public Button PrimaryButton { get; }
+    public Button? PrimaryButton { get; }
     public Button? SecondaryButton { get; }
     public Button? CloseButton { get; }
 
@@ -446,7 +449,7 @@ public static class Dialogs
             _busy = busy;
             _list.IsEnabled = !busy;
             _name.IsEnabled = !busy;
-            PrimaryButton.IsEnabled = !busy;
+            if (PrimaryButton is { } primary) primary.IsEnabled = !busy;
         }
 
         private void ShowError(string message)
@@ -509,8 +512,11 @@ public static class Dialogs
         {
             _busy = true;
             AllowClose = false;
-            PrimaryButton.IsEnabled = false;
-            PrimaryButton.Content = "Downloading…";
+            if (PrimaryButton is { } primary)
+            {
+                primary.IsEnabled = false;
+                primary.Content = "Downloading…";
+            }
             if (CloseButton is { } close) close.Content = "Cancel";
             _progress.IsVisible = true;
             _progress.Value = 0;
@@ -561,8 +567,11 @@ public static class Dialogs
         private void Reset()
         {
             _busy = false;
-            PrimaryButton.Content = "Download & install";
-            PrimaryButton.IsEnabled = true;
+            if (PrimaryButton is { } primary)
+            {
+                primary.Content = "Download & install";
+                primary.IsEnabled = true;
+            }
             if (CloseButton is { } close) close.Content = "Later";
             _progress.IsVisible = false;
         }

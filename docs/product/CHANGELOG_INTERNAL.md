@@ -4,6 +4,12 @@
 yet in public stable releases. User-facing in-app changelog: `changelog.json` (bundled by
 `tools/build-channel.ps1`). Last audited: 2026-12-16.*
 
+## 2026-12-19 — Hide empty primary button in info dialogs
+
+- `DialogWindow` no longer adds an empty accent primary button when `primaryText` is empty
+  (e.g. the post-update "What's new" info dialog), which previously showed a blank red
+  button beside Close.
+
 ## 2026-12-19 — One-command Linux installer
 
 - Added `linux/install.sh` for a single copy-paste install/update:
