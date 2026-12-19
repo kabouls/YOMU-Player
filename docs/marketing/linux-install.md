@@ -93,7 +93,20 @@ pulseaudio --check && echo "PulseAudio running"
 
 ## Installing from pre-built releases
 
-### Download the nightly build
+### One-command install (recommended)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kabouls/YOMU-Player/linux-port/linux/install.sh | bash
+```
+
+This downloads the latest Linux x64 nightly, verifies its SHA-256, installs or updates
+`~/YOMU-Player` while preserving existing app data, adds **YOMU Player** to the
+application launcher with its icon, creates the `YomuPlayer` command, and refreshes
+desktop/icon caches. Re-run the same command to update to the newest nightly.
+
+### Manual installation
+
+#### Download the nightly build
 
 1. Go to the [nightly release page](https://github.com/kabouls/YOMU-Player/releases/tag/nightly).
 2. Download `YOMU-Player-<version>-linux-x64.tar.gz` from the assets list.
