@@ -4,6 +4,19 @@
 yet in public stable releases. User-facing in-app changelog: `changelog.json` (bundled by
 `tools/build-channel.ps1`). Last audited: 2026-12-16.*
 
+## 2026-12-19 — One-command Linux installer
+
+- Added `linux/install.sh` for a single copy-paste install/update:
+  `curl -fsSL https://raw.githubusercontent.com/kabouls/YOMU-Player/linux-port/linux/install.sh | bash`.
+  Fetches the latest nightly from the Pages manifest, verifies the tarball SHA-256,
+  preserves existing `data/` (settings/history/yt-dlp), installs to `~/YOMU-Player`
+  atomically, writes the launcher entry with absolute Exec/Icon paths, updates the
+  hicolor icon theme and desktop/KDE service caches, restarts `plasma-plasmashell`
+  when active, and checks for `libvlc.so.5` with distro-specific guidance.
+- Updated Linux README and site install page to lead with the one-liner; manual
+  extraction remains documented as a fallback. Verified in an isolated `$HOME`
+  against nightly.45 (download, checksum, extraction, launcher/icon/symlink creation).
+
 ## 2026-12-19 — Responsive UI pass, accessible accent, context-menu icons, audio output picker
 
 - Both frontends: long-title rows constrain titles with explicit badges, action/header rows

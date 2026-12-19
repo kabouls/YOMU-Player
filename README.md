@@ -82,7 +82,13 @@ The repository also contains an older, single-machine Task Manager comparison at
 
 ### Linux nightly
 
-Download and extract the Linux x64 `.tar.gz` from the [nightly release](https://github.com/kabouls/YOMU-Player/releases/tag/nightly). The system needs `libvlc.so.5` at runtime (for example, `vlc-libs` on Fedora/Bazzite or `libvlc5` on Debian/Ubuntu). The tarball includes yt-dlp and desktop integration files. Linux stable packages are not yet available. YOMU is an unofficial YouTube Music desktop client; Linux Home shelves require a connected YouTube Music cookie, while search and other browse surfaces remain available.
+One-command install or update (adds the application launcher entry with icon, the `YomuPlayer` command, and preserves existing settings/history):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kabouls/YOMU-Player/linux-port/linux/install.sh | bash
+```
+
+The installer downloads the latest Linux x64 nightly from the [nightly release](https://github.com/kabouls/YOMU-Player/releases/tag/nightly), verifies its SHA-256, installs to `~/YOMU-Player`, and refreshes the application launcher. The system needs `libvlc.so.5` at runtime (for example, `vlc-libs` on Fedora/Bazzite or `libvlc5` on Debian/Ubuntu); the installer checks and warns if it is missing. The package includes yt-dlp. Linux stable packages are not yet available. YOMU is an unofficial YouTube Music desktop client; Linux Home shelves require a connected YouTube Music cookie, while search and other browse surfaces remain available.
 
 ## Sign-in and account features
 

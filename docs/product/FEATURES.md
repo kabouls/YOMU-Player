@@ -95,10 +95,10 @@ B = both. Marketing claims may only use "Implemented & verified" rows.*
 | Linux stable channel | L | **Planned** — needs `linux-port`→`main` merge + stable workflow Linux job | — |
 | Nightly channel (Windows + Linux, rolling prerelease, Pages manifest) | B | Implemented & verified (runs 41–42 published; manifest + tarball SHA verified) | `nightly.yml`, `linux/build.sh --channel nightly` |
 | Linux CI (build artifact on push) | L | Implemented & verified | `linux.yml` |
+| One-command Linux installer/updater (`install.sh`): manifest download, SHA-256 verify, preserve data, launcher entry + icon, cache refresh | L | Implemented & verified in isolated HOME against nightly.45 | `linux/install.sh`, `README.md`, site install page |
 
 ## Removed / deprecated (do not reintroduce)
 
 - **Tmds.DBus.Protocol MPRIS writes** — replaced by hand-rolled `DbusWire` (writer truncates dicts in-process; daemon disconnects client).
 - **LL ("Liked videos") as liked-music source** — replaced by **LM** playlist (LL kept only as rate-write side effect).
-- **Genre shelf on Home** — removed 2026-12-16 (regional picks unwanted).
 - **OAuth Bearer for InnerTube personalization** — Google 400s it on all clients; cookie auth is the supported path.
