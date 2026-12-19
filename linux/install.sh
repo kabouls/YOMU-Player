@@ -173,6 +173,11 @@ if command -v kbuildsycoca6 >/dev/null 2>&1; then
 elif command -v kbuildsycoca5 >/dev/null 2>&1; then
   kbuildsycoca5 --noincremental >/dev/null 2>&1 || true
 fi
+# Migrate the old broken KDE pin that referenced the executable file URL instead of the .desktop entry.
+PLASMA_CONFIG="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+if [ -f "$PLASMA_CONFIG" ] && grep -Fq "file://${INSTALL_DIR}/YomuPlayer" "$PLASMA_CONFIG"; then
+  sed -i "s|file://${INSTALL_DIR}/YomuPlayer|applications:${APP_ID}.desktop|g" "$PLASMA_CONFIG" || true
+fi
 if [ "${YOMU_SKIP_PLASMA_RESTART:-0}" != "1" ] \
    && command -v systemctl >/dev/null 2>&1 \
    && systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then

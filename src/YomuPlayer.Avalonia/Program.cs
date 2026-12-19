@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.X11;
 using System;
 
 namespace YomuPlayer.Avalonia;
@@ -43,5 +44,6 @@ public class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .With(new X11PlatformOptions { WmClass = "io.github.kabouls.YOMUPlayer" })
             .LogToTrace();
 }

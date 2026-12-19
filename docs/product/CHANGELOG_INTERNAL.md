@@ -16,6 +16,10 @@ yet in public stable releases. User-facing in-app changelog: `changelog.json` (b
 - Updated Linux README and site install page to lead with the one-liner; manual
   extraction remains documented as a fallback. Verified in an isolated `$HOME`
   against nightly.45 (download, checksum, extraction, launcher/icon/symlink creation).
+- Fixed X11 WM_CLASS (`io.github.kabouls.YOMUPlayer`) to match the desktop entry's
+  `StartupWMClass`, so KDE task-manager pins associate with the application entry
+  instead of a generic `file://.../YomuPlayer` document and keep their icon/launch action.
+  Installer also migrates that old file-URL pin to the `.desktop` entry on upgrade.
 
 ## 2026-12-19 — Responsive UI pass, accessible accent, context-menu icons, audio output picker
 
