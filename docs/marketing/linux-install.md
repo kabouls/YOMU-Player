@@ -4,6 +4,27 @@ YOMU Player is an independent YouTube Music desktop client for Linux. This guide
 
 **Current availability:** Linux builds are available on the **nightly** channel only. Stable Linux packages are planned but not yet available.
 
+## Quick start (recommended)
+
+Install or update YOMU Player with one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kabouls/YOMU-Player/linux-port/linux/install.sh | bash
+```
+
+The installer:
+
+- downloads the latest Linux x64 nightly and verifies its SHA-256
+- installs or updates `~/YOMU-Player` while preserving existing settings, history and `yt-dlp`
+- closes a running YOMU Player instance before replacing files
+- creates the `YomuPlayer` command in `~/.local/bin`
+- adds **YOMU Player** to the application launcher with its logo (absolute `Exec` and `Icon` paths)
+- refreshes desktop, icon and KDE service caches and restarts the Plasma shell when active
+- migrates the old broken KDE file-URL pin to the desktop entry
+- checks for `libvlc.so.5` and prints the exact install command if it is missing
+
+After the command finishes, open **YOMU Player** from the application menu. You can pin it to the panel/task manager normally — the logo and launch action persist after closing. Re-run the same command at any time to update to the newest nightly.
+
 ## Prerequisites
 
 YOMU Player requires:
@@ -15,7 +36,7 @@ YOMU Player requires:
 
 ### Distribution-specific packages
 
-Install the required packages for your distribution before running YOMU Player.
+Linux x64 is required. Install LibVLC for your distribution if it is not already present (Bazzite/Fedora images commonly include it; the one-command installer checks and tells you if it is missing).
 
 #### Fedora / Bazzite (rpm-ostree)
 
@@ -93,20 +114,11 @@ pulseaudio --check && echo "PulseAudio running"
 
 ## Installing from pre-built releases
 
-### One-command install (recommended)
+The **Quick start** one-liner above is the recommended path; it handles downloading, checksum verification, extraction, launcher integration and icon cache refresh automatically. The manual steps below remain available as an advanced fallback.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/kabouls/YOMU-Player/linux-port/linux/install.sh | bash
-```
+### Manual installation (advanced)
 
-This downloads the latest Linux x64 nightly, verifies its SHA-256, installs or updates
-`~/YOMU-Player` while preserving existing app data, adds **YOMU Player** to the
-application launcher with its icon, creates the `YomuPlayer` command, and refreshes
-desktop/icon caches. Re-run the same command to update to the newest nightly.
-
-### Manual installation
-
-#### Download the nightly build
+#### Download and extract the nightly build
 
 1. Go to the [nightly release page](https://github.com/kabouls/YOMU-Player/releases/tag/nightly).
 2. Download `YOMU-Player-<version>-linux-x64.tar.gz` from the assets list.
@@ -117,7 +129,7 @@ mkdir -p ~/Applications/YOMU-Player
 tar -xzf YOMU-Player-*-linux-x64.tar.gz -C ~/Applications/YOMU-Player --strip-components=1
 ```
 
-### Running the app
+#### Run the app manually
 
 The tarball contains a self-contained build. Run it directly:
 
@@ -125,9 +137,9 @@ The tarball contains a self-contained build. Run it directly:
 ~/Applications/YOMU-Player/YomuPlayer
 ```
 
-### Creating a desktop entry (optional)
+#### Create a desktop entry manually
 
-To add YOMU Player to your application launcher:
+To add YOMU Player to your application launcher manually:
 
 1. Create a local applications directory:
 
@@ -145,25 +157,21 @@ cp ~/Applications/YOMU-Player/share/applications/io.github.kabouls.YOMUPlayer.de
 3. Update the `Exec` line to point to the correct path:
 
 ```bash
-sed -i "s|^Exec=YomuPlayer|Exec=$HOME/Applications/YOMU-Player/YomuPlayer|" \
+sed -i "s|^Exec=YomuPlayer|Exec=$HOME/Applications/YOMU-Player/YomuPlayer|; s|^Icon=.*|Icon=$HOME/Applications/YOMU-Player/share/icons/hicolor/256x256/apps/io.github.kabouls.YOMUPlayer.png|" \
     ~/.local/share/applications/io.github.kabouls.YOMUPlayer.desktop
 ```
 
-4. Copy the icon:
+4. Copy the icon and refresh caches:
 
 ```bash
 mkdir -p ~/.local/share/icons/hicolor/256x256/apps
 cp ~/Applications/YOMU-Player/share/icons/hicolor/256x256/apps/io.github.kabouls.YOMUPlayer.png \
    ~/.local/share/icons/hicolor/256x256/apps/
-```
-
-5. Update the desktop database:
-
-```bash
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
+kbuildsycoca6 --noincremental 2>/dev/null || kbuildsycoca5 --noincremental 2>/dev/null || true
 ```
 
-YOMU Player should now appear in your application launcher.
+YOMU Player should now appear in your application launcher with its logo.
 
 #### Manual desktop entry
 
@@ -177,16 +185,17 @@ Name=YOMU Player
 GenericName=YouTube Music Player
 Comment=A lightweight YouTube Music desktop client
 Exec=/home/YOURUSER/Applications/YOMU-Player/YomuPlayer %u
-Icon=io.github.kabouls.YOMUPlayer
+Icon=/home/YOURUSER/Applications/YOMU-Player/share/icons/hicolor/256x256/apps/io.github.kabouls.YOMUPlayer.png
 Terminal=false
 Categories=AudioVideo;Player;Network;
 MimeType=x-scheme-handler/yomu;
+StartupWMClass=io.github.kabouls.YOMUPlayer
 Keywords=music;youtube;streaming;player;
 ```
 
 Replace `/home/YOURUSER/...` with your actual home directory path.
 
-### Deep links (yomu://)
+#### Deep links (yomu://)
 
 The desktop entry registers the `yomu://` URI scheme. After installing the desktop entry, `yomu://` links from browsers or other apps will open in YOMU Player.
 
@@ -195,6 +204,34 @@ To test:
 ```bash
 xdg-open "yomu://"
 ```
+
+## Updating and uninstalling
+
+### Update to the latest nightly
+
+Re-run the one-command installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kabouls/YOMU-Player/linux-port/linux/install.sh | bash
+```
+
+It closes a running app, verifies the new release, replaces `~/YOMU-Player`, keeps your `data/` folder, and refreshes the launcher/icon. You can also use **Profile → Check for updates** inside the app.
+
+### Uninstall
+
+```bash
+# Optional: keep your settings/history before removing the app
+cp -a ~/YOMU-Player/data ~/yomu-data-backup
+
+rm -f ~/.local/share/applications/io.github.kabouls.YOMUPlayer.desktop
+rm -f ~/.local/bin/YomuPlayer
+rm -f ~/.local/share/icons/hicolor/256x256/apps/io.github.kabouls.YOMUPlayer.png
+rm -rf ~/YOMU-Player
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+kbuildsycoca6 --noincremental 2>/dev/null || kbuildsycoca5 --noincremental 2>/dev/null || true
+```
+
+If you pinned the app to the KDE panel/task manager, unpin the old shortcut before removing the app.
 
 ## Building from source
 
