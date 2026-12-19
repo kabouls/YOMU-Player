@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using YomuPlayer.Core;
+// Kept explicit for the Hand cursor on filter chips.
 
 namespace YomuPlayer.Avalonia;
 
@@ -52,7 +54,7 @@ public sealed class SearchPage : UserControl
         pageStack.Children.Add(_pageTitle);
 
         var filterPanel = new WrapPanel { Orientation = Orientation.Horizontal };
-        filterPanel.Children.Add(BuildChips());
+        BuildChips(filterPanel);
         pageStack.Children.Add(filterPanel);
 
         // Hero (first result, large)
@@ -70,7 +72,7 @@ public sealed class SearchPage : UserControl
         };
         heroRow.Children.Add(_heroArtBorder);
 
-        var heroTexts = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        var heroTexts = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 0, 0) };
         _heroPill = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 2), HorizontalAlignment = HorizontalAlignment.Left };
         _heroKind = new TextBlock { FontSize = 10, FontWeight = FontWeight.SemiBold, Foreground = Ui.White };
         _heroPill.Child = _heroKind;
@@ -82,7 +84,7 @@ public sealed class SearchPage : UserControl
         _heroSubtitle = Ui.Secondary("");
         heroTexts.Children.Add(_heroSubtitle);
 
-        var heroButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+        var heroButtons = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         _heroPrimaryIcon = Icons.Create("play_arrow", 18);
         _heroPrimaryText = new TextBlock { Text = "Play", FontSize = 14, Foreground = Ui.White, VerticalAlignment = VerticalAlignment.Center };
         var primaryContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -98,15 +100,40 @@ public sealed class SearchPage : UserControl
             BorderThickness = new Thickness(0)
         };
         _heroPrimaryButton.Click += (_, _) => Ui.Fire(HeroPrimaryAsync);
+        _heroPrimaryButton.Margin = new Thickness(0, 0, 8, 6);
         heroButtons.Children.Add(_heroPrimaryButton);
         _heroShuffleButton = Ui.IconTextButton("shuffle", "Shuffle", () => Ui.Fire(HeroShuffleAsync));
+        _heroShuffleButton.Margin = new Thickness(0, 0, 8, 6);
         _heroOpenButton = Ui.IconTextButton("open_in_new", "Open", () => Ui.Fire(HeroOpenAsync));
+        _heroOpenButton.Margin = new Thickness(0, 0, 8, 6);
         heroButtons.Children.Add(_heroShuffleButton);
         heroButtons.Children.Add(_heroOpenButton);
         heroTexts.Children.Add(heroButtons);
-        heroTexts.Margin = new Thickness(20, 0, 0, 0);
+        heroRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        heroRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetColumn(heroTexts, 1);
         heroRow.Children.Add(heroTexts);
+        heroRow.SizeChanged += (_, e) =>
+        {
+            var width = e.NewSize.Width;
+            var compact = width > 0 && width < 520;
+            _heroArtBorder.Width = compact ? 120 : 168;
+            _heroArtBorder.Height = compact ? 120 : 168;
+            if (compact)
+            {
+                Grid.SetRow(heroTexts, 1);
+                Grid.SetColumn(heroTexts, 0);
+                Grid.SetColumnSpan(heroTexts, 2);
+                heroTexts.Margin = new Thickness(0, 12, 0, 0);
+            }
+            else
+            {
+                Grid.SetRow(heroTexts, 0);
+                Grid.SetColumn(heroTexts, 1);
+                Grid.SetColumnSpan(heroTexts, 1);
+                heroTexts.Margin = new Thickness(20, 0, 0, 0);
+            }
+        };
         _heroPanel.Children.Add(heroRow);
         // subtle divider
         _heroPanel.Children.Add(new Border { Height = 1, Background = Ui.Brush(0xFF, 0x2A, 0x2A, 0x2A), Margin = new Thickness(0, 8, 0, 0) });
@@ -131,9 +158,8 @@ public sealed class SearchPage : UserControl
         Content = rootGrid;
     }
 
-    private StackPanel BuildChips()
+    private void BuildChips(WrapPanel panel)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var (label, kind) in Filters)
         {
             var chip = new Button
@@ -141,8 +167,10 @@ public sealed class SearchPage : UserControl
                 Content = new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeight.SemiBold },
                 CornerRadius = new CornerRadius(16),
                 Padding = new Thickness(14, 6),
+                Margin = new Thickness(0, 0, 8, 8),
                 BorderThickness = new Thickness(1),
-                Tag = kind
+                Tag = kind,
+                Cursor = new Cursor(StandardCursorType.Hand)
             };
             chip.Click += (_, _) =>
             {
@@ -156,7 +184,6 @@ public sealed class SearchPage : UserControl
             panel.Children.Add(chip);
         }
         UpdateChips();
-        return panel;
     }
 
     private void UpdateChips()

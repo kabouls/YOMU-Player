@@ -28,11 +28,12 @@ public class DialogWindow : Window
         var root = new StackPanel { Margin = new Thickness(24), Spacing = 16, MinWidth = 340 };
         root.Children.Add(content);
 
-        var buttons = new StackPanel
+        // WrapPanel keeps three-button rows (e.g. Clear / Cancel / Use genre) inside a narrow
+        // dialog when the window is only 420px wide (Lite) or the display is scaled.
+        var buttons = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8
+            HorizontalAlignment = HorizontalAlignment.Right
         };
 
         if (!string.IsNullOrEmpty(secondaryText))
@@ -43,6 +44,7 @@ public class DialogWindow : Window
                 Close();
             });
             secondary.Tag = "secondary";
+            secondary.Margin = new Thickness(0, 0, 8, 4);
             buttons.Children.Add(secondary);
             SecondaryButton = secondary;
         }
@@ -54,18 +56,27 @@ public class DialogWindow : Window
                 Result = DialogResult.None;
                 Close();
             });
+            close.Margin = new Thickness(0, 0, 8, 4);
             buttons.Children.Add(close);
             CloseButton = close;
         }
 
         var primary = Ui.Button(primaryText, () => { }, accent: true);
         primary.Click += (_, _) => OnPrimaryClicked(primary);
+        primary.Margin = new Thickness(0, 0, 0, 4);
         buttons.Children.Add(primary);
         PrimaryButton = primary;
         if (primaryIsDefault) primary.IsDefault = true;
 
         root.Children.Add(buttons);
-        Content = root;
+        // The scroll host lets tall dialogs (Google setup, update notes, long playlist lists) fit
+        // a short owner window such as 420x360 Lite instead of clipping actions off-screen.
+        Content = new ScrollViewer
+        {
+            Content = root,
+            HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
+        };
         Closing += (_, e) => { if (!AllowClose) e.Cancel = true; };
     }
 
@@ -89,7 +100,13 @@ public class DialogWindow : Window
     {
         var o = owner ?? Dialogs.OwnerWindow();
         if (o is not null && o != this)
+        {
+            // Never open a dialog larger than the owner window, so 420x360 Lite and narrow
+            // desktops keep the dialog fully reachable (content scrolls within the frame).
+            if (o.Bounds.Width > 0) MaxWidth = Math.Min(MaxWidth, Math.Max(360, o.Bounds.Width));
+            if (o.Bounds.Height > 0) MaxHeight = Math.Min(MaxHeight, Math.Max(280, o.Bounds.Height));
             await ShowDialog(o);
+        }
         else
             Show();
         return Result;
@@ -152,7 +169,8 @@ public static class Dialogs
         {
             Text = initial,
             PasswordChar = password ? '•' : '\0',
-            MinWidth = 340
+            MinWidth = 240,
+            MaxWidth = 420
         };
         var error = Ui.Secondary("", 12);
         error.Foreground = Ui.Brush(0xFF, 0xE0, 0x6A, 0x6A);
@@ -197,8 +215,8 @@ public static class Dialogs
     // One-time Google Cloud OAuth client setup. Returns (clientId, clientSecret) or null.
     public static async Task<(string Id, string Secret)?> GoogleSetupAsync()
     {
-        var idBox = new TextBox { MinWidth = 380, Watermark = "Client ID" };
-        var secretBox = new TextBox { MinWidth = 380, Watermark = "Client secret", PasswordChar = '•' };
+        var idBox = new TextBox { MinWidth = 260, MaxWidth = 420, Watermark = "Client ID" };
+        var secretBox = new TextBox { MinWidth = 260, MaxWidth = 420, Watermark = "Client secret", PasswordChar = '•' };
         var error = Ui.Secondary("", 12);
         error.Foreground = Ui.Brush(0xFF, 0xE0, 0x6A, 0x6A);
         error.IsVisible = false;
@@ -272,12 +290,17 @@ public static class Dialogs
             _ => "Open this link?"
         };
 
-        var body = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        // Star-sized text column shrinks and wraps with the dialog instead of a fixed 320px panel
+        // beside the 96px art (which used to overflow a 420px window).
+        var body = new Grid();
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         body.Children.Add(Ui.ArtBox(preview.ThumbnailUrl, 96, preview.Kind == MediaKind.Artist ? 48 : 10, 240));
-        var texts = new StackPanel { Spacing = 6, MaxWidth = 320, VerticalAlignment = VerticalAlignment.Center };
+        var texts = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
         texts.Children.Add(Ui.Pill(Kinds.Label(preview.Kind), Kinds.Brush(preview.Kind)));
         texts.Children.Add(Ui.Text(preview.Title, size: 17, weight: FontWeight.SemiBold));
         texts.Children.Add(Ui.Secondary(preview.Detail));
+        Grid.SetColumn(texts, 1);
         body.Children.Add(texts);
 
         var result = await Show(new DialogWindow(title, body, preview.ActionText, null, "Cancel"));
@@ -288,7 +311,7 @@ public static class Dialogs
     public static async Task<(DialogResult Result, MediaItem? Genre)> GenrePickerAsync(
         IReadOnlyList<MediaItem> genres, string? selectedBrowseId)
     {
-        var list = new ListBox { MinHeight = 300, MinWidth = 340 };
+        var list = new ListBox { MinHeight = 160, MaxHeight = 300, MinWidth = 240 };
         foreach (var g in genres) list.Items.Add(g.Title);
         var index = -1;
         for (var i = 0; i < genres.Count; i++)
@@ -310,8 +333,8 @@ public static class Dialogs
     // Saves tracks to an existing playlist or a new one. Returns a user-facing message on success.
     public static async Task<string?> SaveToPlaylistAsync(IReadOnlyList<Track> tracks, string? title = null)
     {
-        var nameBox = new TextBox { MinWidth = 360, Watermark = "Or enter a name for a new playlist" };
-        var list = new ListBox { MinHeight = 220 };
+        var nameBox = new TextBox { MinWidth = 260, MaxWidth = 420, Watermark = "Or enter a name for a new playlist" };
+        var list = new ListBox { MinHeight = 140, MaxHeight = 240 };
         var error = Ui.Secondary("", 12);
         error.Foreground = Ui.Brush(0xFF, 0xE0, 0x6A, 0x6A);
         error.IsVisible = false;

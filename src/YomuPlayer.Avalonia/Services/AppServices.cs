@@ -101,6 +101,12 @@ public static class AppServices
     {
         Audio = new VlcAudioPlayer();
         var settings = AppSettings.Current;
+        if (!string.IsNullOrWhiteSpace(settings.AudioOutputDeviceId)
+            && !Audio.TrySetAudioOutputDevice(settings.AudioOutputDeviceId))
+        {
+            settings.AudioOutputDeviceId = null;
+            AppSettings.Save();
+        }
         settings.ForYouSeedCursor = settings.ForYouSeedCursor == int.MaxValue ? 0 : settings.ForYouSeedCursor + 1;
         AppSettings.Save();
         Yt.Country = RegionCode(settings.Region);
@@ -199,6 +205,77 @@ public static class AppServices
         {
             return "US";
         }
+    }
+
+    public static AudioDevicePickerState RefreshAudioDevicePicker()
+    {
+        IReadOnlyList<AudioDeviceOption> devices;
+        try { devices = Audio.GetAudioOutputDevices(); }
+        catch
+        {
+            return new AudioDevicePickerState(Array.Empty<AudioDeviceOption>(),
+                AppSettings.Current.AudioOutputDeviceId, "Audio devices could not be enumerated. System default is still available.");
+        }
+
+        var selectedId = AppSettings.Current.AudioOutputDeviceId;
+        string? notice = null;
+        if (!string.IsNullOrWhiteSpace(selectedId) && devices.Count > 0
+            && !devices.Any(device => string.Equals(device.Id, selectedId, StringComparison.Ordinal)))
+        {
+            if (Audio.TrySetAudioOutputDevice(null))
+            {
+                AppSettings.Current.AudioOutputDeviceId = null;
+                AppSettings.Save();
+                selectedId = null;
+                notice = "The saved output is no longer available. Switched to System default.";
+            }
+            else
+            {
+                notice = "The saved output is no longer listed. Choose System default to retry.";
+            }
+        }
+        else if (devices.Count == 0)
+        {
+            notice = string.IsNullOrWhiteSpace(selectedId)
+                ? "No specific audio devices were enumerated. System default remains available."
+                : "No specific audio devices were enumerated. The saved output may be unavailable.";
+        }
+
+        return new AudioDevicePickerState(devices, selectedId, notice);
+    }
+
+    public static bool SelectAudioOutputDevice(string? deviceId)
+    {
+        if (string.Equals(AppSettings.Current.AudioOutputDeviceId, deviceId, StringComparison.Ordinal)) return true;
+        if (!string.IsNullOrWhiteSpace(deviceId))
+        {
+            try
+            {
+                if (!Audio.GetAudioOutputDevices().Any(device => string.Equals(device.Id, deviceId, StringComparison.Ordinal)))
+                {
+                    ReportError("That audio output is no longer available. Reopen the device menu and choose another output.");
+                    return false;
+                }
+            }
+            catch
+            {
+                ReportError("Audio devices could not be checked. The previous output selection is unchanged.");
+                return false;
+            }
+        }
+
+        if (!Audio.TrySetAudioOutputDevice(deviceId))
+        {
+            ReportError("LibVLC could not apply the audio output selection. The saved selection is unchanged.");
+            return false;
+        }
+
+        AppSettings.Current.AudioOutputDeviceId = deviceId;
+        AppSettings.Save();
+        ReportInfo(deviceId is null
+            ? "Audio output selection saved: System default."
+            : "Audio output selection saved. LibVLC applies the change immediately when playback is active.");
+        return true;
     }
 
     public static async Task<IReadOnlyList<MediaItem>> GetGenresAsync()

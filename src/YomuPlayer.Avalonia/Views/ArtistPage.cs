@@ -51,21 +51,43 @@ public sealed class ArtistPage : UserControl
         _aboutText.MaxLines = 4;
         _aboutText.IsVisible = false;
         texts.Children.Add(_aboutText);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 6, 0, 0) };
-        _playButton = Ui.IconTextButton("play_arrow", "Play", () => Ui.Fire(PlayAsync), accent: true);
+        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        _playButton = Ui.IconTextButton("play_arrow", "Play", () => Ui.Fire(PlayAsync), accent: true, tooltip: "Play top songs");
         _playButton.IsEnabled = false;
-        _shuffleButton = Ui.IconTextButton("shuffle", "Shuffle", () => Ui.Fire(ShuffleAsync));
+        _playButton.Margin = new Thickness(0, 0, 10, 6);
+        _shuffleButton = Ui.IconTextButton("shuffle", "Shuffle", () => Ui.Fire(ShuffleAsync), tooltip: "Shuffle top songs");
         _shuffleButton.IsEnabled = false;
+        _shuffleButton.Margin = new Thickness(0, 0, 10, 6);
         buttons.Children.Add(_playButton);
         buttons.Children.Add(_shuffleButton);
-        buttons.Children.Add(_busy = new ProgressBar
+        _busy = new ProgressBar
         {
             IsIndeterminate = true, Width = 28, Height = 28, IsVisible = false,
-            VerticalAlignment = VerticalAlignment.Center
-        });
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        buttons.Children.Add(_busy);
         texts.Children.Add(buttons);
         header.Children.Add(texts);
         pageStack.Children.Add(header);
+
+        bool? compactState = null;
+        void ApplyHeaderWidth(double width)
+        {
+            if (width <= 0) return;
+            var compact = width < 520;
+            if (compactState == compact) return;
+            compactState = compact;
+            var size = compact ? 112 : 168;
+            _coverBorder.Width = size;
+            _coverBorder.Height = size;
+            _coverBorder.CornerRadius = new CornerRadius(size / 2);
+            texts.Margin = compact ? new Thickness(16, 0, 0, 0) : new Thickness(24, 0, 0, 0);
+            _nameText.FontSize = compact ? 24 : 32;
+            _aboutText.MaxLines = compact ? 3 : 4;
+            _nameText.MaxLines = compact ? 3 : 2;
+        }
+        header.SizeChanged += (_, e) => ApplyHeaderWidth(e.NewSize.Width);
 
         _emptyText = Ui.Secondary("Nothing here yet.");
         _emptyText.IsVisible = false;

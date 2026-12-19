@@ -35,6 +35,7 @@ public sealed partial class MainWindow : Window
     private readonly Button _profileButton;
     private readonly Border _profileAvatarHost;
     private readonly Button _liteButton;
+    private Button _liteDevicesButton = null!;
     private readonly StackPanel _titleLeft;
     private readonly StackPanel _titleRight;
 
@@ -152,9 +153,9 @@ public sealed partial class MainWindow : Window
             Padding = new Thickness(12, 0),
             Margin = new Thickness(6, 0, 2, 0),
             CornerRadius = new CornerRadius(16),
-            Background = Ui.Brush(0x33, 0xFF, 0x00, 0x33),
+            Background = Ui.Brush(0x33, 0xE0, 0x00, 0x2D),
             BorderThickness = new Thickness(1),
-            BorderBrush = Ui.Brush(0x66, 0xFF, 0x00, 0x33),
+            BorderBrush = Ui.Brush(0x66, 0xE0, 0x00, 0x2D),
             Foreground = Ui.White,
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false
@@ -182,19 +183,25 @@ public sealed partial class MainWindow : Window
         _searchBox = new TextBox
         {
             Watermark = "Search, or paste a YouTube Music link  ( / )",
-            MinWidth = 240,
+            MinWidth = 0,
             MaxWidth = 560,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(16, 0),
             CornerRadius = new CornerRadius(18),
             Background = Ui.Brush(0xFF, 0x1A, 0x1A, 0x1A)
         };
         ToolTip.SetTip(_searchBox, "Search, or paste a YouTube Music link");
         _searchBox.TextChanged += SearchBox_TextChanged;
         _searchBox.KeyDown += SearchBox_KeyDown;
-        Grid.SetColumn(_searchBox, 1);
-        titleBar.Children.Add(_searchBox);
+        var searchHost = new Grid { Margin = new Thickness(16, 0) };
+        Grid.SetColumn(searchHost, 1);
+        searchHost.Children.Add(_searchBox);
+        searchHost.SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width > 0)
+                _searchBox.Width = Math.Min(560, e.NewSize.Width);
+        };
+        titleBar.Children.Add(searchHost);
 
         _suggestHost = new StackPanel { Spacing = 2 };
         _suggestBorder = new Border
@@ -217,8 +224,8 @@ public sealed partial class MainWindow : Window
             Placement = PlacementMode.Bottom,
             IsLightDismissEnabled = true,
             Child = _suggestBorder,
-            MinWidth = 320,
-            MaxWidth = 640
+            MinWidth = 240,
+            MaxWidth = 560
         };
 
         _titleRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
@@ -381,6 +388,7 @@ public sealed partial class MainWindow : Window
         _discord = new DiscordPresenceService(AppServices.Player);
         Topmost = AppSettings.Current.KeepOnTop;
 
+        SizeChanged += (_, e) => ApplyWindowLayout(e.NewSize.Width);
         ApplyWindowState();
         _initialized = true;
         SyncLiteVolume();
@@ -485,6 +493,14 @@ public sealed partial class MainWindow : Window
     }
 
     private void ToggleSidebar() => SetSidebarCollapsed(!_sidebarCollapsed);
+
+    private void ApplyWindowLayout(double width)
+    {
+        if (width <= 0) return;
+        // Below this width the wordmark would squeeze the search field; the menu button still
+        // identifies the window and the tooltip/title bar keep the product name discoverable.
+        _wordmark.IsVisible = width >= 760;
+    }
 
     // ---- window state ----
 
@@ -1000,7 +1016,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        _suggestBorder.Width = Math.Max(320, _searchBox.Bounds.Width);
+        _suggestBorder.Width = Math.Min(560, Math.Max(240, _searchBox.Bounds.Width));
         _suggestPopup.IsOpen = true;
     }
 

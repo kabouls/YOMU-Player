@@ -7,6 +7,22 @@ namespace YomuPlayer.Avalonia;
 // Right-click menu, modelled on YouTube Music's. Items that need an account are shown disabled until login exists.
 public static class ContextMenus
 {
+    // Material Symbols names (see Icons.cs), kept in one place so matching actions share an icon.
+    private const string IconStartRadio = "explore";
+    private const string IconPlay = "play_arrow";
+    private const string IconPlayNext = "skip_next";
+    private const string IconAddToQueue = "queue_music";
+    private const string IconNotInterested = "close";
+    private const string IconArtist = "music_note";
+    private const string IconAlbum = "library_music";
+    private const string IconCopyLink = "content_copy";
+    private const string IconOpenInBrowser = "open_in_new";
+    private const string IconOpen = "open_in_new";
+    private const string IconAddToPlaylist = "playlist_add";
+    private const string IconLike = "thumb_up";
+    private const string IconDelete = "delete";
+    private const string IconShuffle = "shuffle";
+
     public static MediaItem FromTrack(Track t, bool canEdit = false) =>
         new(MediaKind.Song, t.Title, t.ArtistLine, t.ThumbnailUrl, VideoId: t.VideoId, Track: t, CanEdit: canEdit);
 
@@ -15,9 +31,10 @@ public static class ContextMenus
         var menu = new ContextMenu();
         var url = LinkOf(item);
 
-        void Add(string text, Func<Task> run, bool enabled = true)
+        void Add(string text, Func<Task> run, bool enabled = true, string? icon = null)
         {
             var mi = new MenuItem { Header = text, IsEnabled = enabled };
+            if (icon is not null) mi.Icon = Icons.Create(icon, 16);
             mi.Click += (_, _) => Ui.Fire(run);
             menu.Items.Add(mi);
         }
@@ -33,33 +50,33 @@ public static class ContextMenus
                 var top = TopLevel.GetTopLevel(menu);
                 if (top?.Clipboard is { } clipboard)
                     await clipboard.SetTextAsync(url);
-            });
+            }, icon: IconCopyLink);
             Add("Open in browser", () =>
             {
                 SingleInstance.OpenExternal(url);
                 return Task.CompletedTask;
-            });
+            }, icon: IconOpenInBrowser);
         }
 
-        void NeedsSignIn(params string[] entries)
+        void NeedsSignIn(params (string Text, string Icon)[] entries)
         {
             Sep();
-            foreach (var text in entries)
-                Add(text + " (sign in)", () => Task.CompletedTask, enabled: false);
+            foreach (var (text, icon) in entries)
+                Add(text + " (sign in)", () => Task.CompletedTask, enabled: false, icon: icon);
         }
 
         if (item.IsTrack && item.Track is { } t)
         {
-            Add("Start radio", () => AppServices.StartRadioExplicitAsync(t));
-            Add("Play", () => AppServices.PlayExplicitAsync(t));
-            Add("Play next", () => AppServices.Player.AddNextAsync(new[] { t }));
-            Add("Add to queue", () => AppServices.Player.AddToQueueAsync(new[] { t }));
+            Add("Start radio", () => AppServices.StartRadioExplicitAsync(t), icon: IconStartRadio);
+            Add("Play", () => AppServices.PlayExplicitAsync(t), icon: IconPlay);
+            Add("Play next", () => AppServices.Player.AddNextAsync(new[] { t }), icon: IconPlayNext);
+            Add("Add to queue", () => AppServices.Player.AddToQueueAsync(new[] { t }), icon: IconAddToQueue);
             Add("Not interested", () =>
             {
                 AppServices.MarkNotInterested(t.VideoId);
                 AppServices.ReportInfo("Not interested. This song will be hidden from Home recommendations for a week.");
                 return Task.CompletedTask;
-            });
+            }, icon: IconNotInterested);
 
             if (t.Artists.Count > 0 || t.AlbumId is not null) Sep();
             if (t.Artists.Count > 0)
@@ -69,7 +86,7 @@ public static class ContextMenus
                 {
                     AppServices.OpenArtist(artist);
                     return Task.CompletedTask;
-                });
+                }, icon: IconArtist);
             }
             if (t.AlbumId is not null && !string.IsNullOrWhiteSpace(t.Album))
             {
@@ -78,26 +95,26 @@ public static class ContextMenus
                 {
                     AppServices.Navigate(new PageRequest(album.Title, PageKind.Collection, Item: album));
                     return Task.CompletedTask;
-                });
+                }, icon: IconAlbum);
             }
 
             Link();
             if (AppServices.Auth.IsSignedIn)
             {
                 Sep();
-                Add("Add to playlist", () => AddToPlaylistAsync(t));
-                Add("Like", () => AppServices.LikeTrackAsync(t));
+                Add("Add to playlist", () => AddToPlaylistAsync(t), icon: IconAddToPlaylist);
+                Add("Like", () => AppServices.LikeTrackAsync(t), icon: IconLike);
 
                 if (item.CanEdit && t.PlaylistItemId is not null && t.PlaylistId is not null)
                 {
                     var liked = t.PlaylistId is "LM" or "LL";
                     Add(liked ? "Remove from Liked Music" : "Remove from this playlist",
-                        () => AppServices.RemoveFromPlaylistAsync(t));
+                        () => AppServices.RemoveFromPlaylistAsync(t), icon: IconDelete);
                 }
             }
             else
             {
-                NeedsSignIn("Add to playlist", "Like");
+                NeedsSignIn(("Add to playlist", IconAddToPlaylist), ("Like", IconLike));
             }
             customize?.Invoke(menu);
             return menu;
@@ -107,26 +124,28 @@ public static class ContextMenus
         {
             Add("Play", async () =>
                 await AppServices.PlayCollectionAsync(await LoadAsync(item), 0, shuffle: false,
-                    sourceTitle: item.Title));
+                    sourceTitle: item.Title), icon: IconPlay);
             Add("Shuffle", async () =>
             {
                 var tracks = await LoadAsync(item);
                 await AppServices.PlayCollectionAsync(tracks, Random.Shared.Next(Math.Max(1, tracks.Count)),
                     shuffle: true, sourceTitle: item.Title);
-            });
-            Add("Play next", async () => await AppServices.Player.AddNextAsync(await LoadAsync(item)));
-            Add("Add to queue", async () => await AppServices.Player.AddToQueueAsync(await LoadAsync(item)));
+            }, icon: IconShuffle);
+            Add("Play next", async () => await AppServices.Player.AddNextAsync(await LoadAsync(item)),
+                icon: IconPlayNext);
+            Add("Add to queue", async () => await AppServices.Player.AddToQueueAsync(await LoadAsync(item)),
+                icon: IconAddToQueue);
             Sep();
             Add("Open", () =>
             {
                 AppServices.Navigate(new PageRequest(item.Title, PageKind.Collection, Item: item));
                 return Task.CompletedTask;
-            });
+            }, icon: IconOpen);
             Link();
             if (item.CanEdit && item.PlaylistId is { } playlistId && playlistId is not "LM" and not "LL")
             {
                 Sep();
-                Add("Delete playlist", () => DeletePlaylistAsync(item));
+                Add("Delete playlist", () => DeletePlaylistAsync(item), icon: IconDelete);
             }
             customize?.Invoke(menu);
             return menu;
@@ -134,7 +153,7 @@ public static class ContextMenus
 
         if (item.Kind == MediaKind.Artist)
         {
-            Add("Open", () => AppServices.ActivateAsync(item));
+            Add("Open", () => AppServices.ActivateAsync(item), icon: IconOpen);
             Link();
         }
         customize?.Invoke(menu);

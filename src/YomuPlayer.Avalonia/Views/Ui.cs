@@ -15,7 +15,7 @@ public static class Ui
 {
     public static readonly IBrush White = Brushes.White;
     public static readonly IBrush SecondaryTextBrush = Brush(0xFF, 0xA3, 0xA3, 0xA3);
-    public static readonly IBrush AccentBrush = Brush(0xFF, 0xFF, 0x00, 0x33);
+    public static readonly IBrush AccentBrush = Brush(0xFF, 0xE0, 0x00, 0x2D);
     public static readonly IBrush Transparent = Brushes.Transparent;
     public static readonly IBrush SurfaceBrush = Brush(0xFF, 0x12, 0x12, 0x12);
     public static readonly IBrush CardBrush = Brush(0xFF, 0x18, 0x18, 0x18);
@@ -334,16 +334,35 @@ public static class Ui
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(10),
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            VerticalContentAlignment = VerticalAlignment.Top
+            VerticalContentAlignment = VerticalAlignment.Top,
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         button.ContextMenu = ContextMenus.Build(item);
         button.Click += (_, _) => Fire(() => AppServices.ActivateAsync(item));
+        var pointerOver = false;
+        var keyboardFocused = false;
+        void SyncOverlay() => playOverlay.Opacity = pointerOver || keyboardFocused ? 1 : 0;
         button.PointerEntered += (_, _) =>
         {
-            playOverlay.Opacity = 1;
+            pointerOver = true;
+            SyncOverlay();
             AppServices.Prefetch(item.Track);
         };
-        button.PointerExited += (_, _) => playOverlay.Opacity = 0;
+        button.PointerExited += (_, _) =>
+        {
+            pointerOver = false;
+            SyncOverlay();
+        };
+        button.GotFocus += (_, _) =>
+        {
+            keyboardFocused = true;
+            SyncOverlay();
+        };
+        button.LostFocus += (_, _) =>
+        {
+            keyboardFocused = false;
+            SyncOverlay();
+        };
         return button;
     }
 
@@ -368,11 +387,20 @@ public static class Ui
         grid.Children.Add(artHost);
 
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1, Margin = new Thickness(12, 0, 0, 0) };
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var titleRow = new Grid();
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Text(item.Title);
         title.MaxLines = 2;
+        title.VerticalAlignment = VerticalAlignment.Center;
         titleRow.Children.Add(title);
-        if (item.Track?.Explicit == true) titleRow.Children.Add(ExplicitBadge());
+        if (item.Track?.Explicit == true)
+        {
+            var badge = ExplicitBadge();
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(badge, 1);
+            titleRow.Children.Add(badge);
+        }
         titles.Children.Add(titleRow);
         var subtitle = Secondary(item.Subtitle);
         subtitle.MaxLines = showPill ? 2 : 1;
@@ -407,7 +435,8 @@ public static class Ui
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         button.ContextMenu = ContextMenus.Build(item);
         button.Click += (_, _) => Fire(() => AppServices.ActivateAsync(item));
@@ -441,7 +470,8 @@ public static class Ui
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = Brush(0xFF, 0x1A, 0x1A, 0x1A),
-            BorderThickness = new Thickness(0)
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         button.ContextMenu = ContextMenus.Build(item);
         button.Click += (_, _) => Fire(() => AppServices.ActivateAsync(item));
@@ -454,7 +484,8 @@ public static class Ui
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        var albumColumn = new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) };
+        grid.ColumnDefinitions.Add(albumColumn);
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var number = Secondary((index + 1).ToString());
@@ -467,11 +498,20 @@ public static class Ui
         grid.Children.Add(art);
 
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var titleRow = new Grid();
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Text(track.Title);
         title.MaxLines = 2;
+        title.VerticalAlignment = VerticalAlignment.Center;
         titleRow.Children.Add(title);
-        if (track.Explicit) titleRow.Children.Add(ExplicitBadge());
+        if (track.Explicit)
+        {
+            var badge = ExplicitBadge();
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(badge, 1);
+            titleRow.Children.Add(badge);
+        }
         titles.Children.Add(titleRow);
 
         if (track.Artists.Count > 0)
@@ -519,6 +559,14 @@ public static class Ui
         album.MaxLines = 2;
         Grid.SetColumn(album, 3);
         grid.Children.Add(album);
+        var defaultAlbumWidth = new GridLength(2, GridUnitType.Star);
+        void ApplyTrackColumns(double width)
+        {
+            var compact = width > 0 && width < 520;
+            album.IsVisible = !compact;
+            albumColumn.Width = compact ? new GridLength(0) : defaultAlbumWidth;
+        }
+        grid.SizeChanged += (_, e) => ApplyTrackColumns(e.NewSize.Width);
 
         var duration = Secondary(Fmt.Time(track.Duration));
         duration.VerticalAlignment = VerticalAlignment.Center;
@@ -572,11 +620,20 @@ public static class Ui
         grid.Children.Add(art);
 
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1, Margin = new Thickness(10, 0, 0, 0) };
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var titleRow = new Grid();
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Text(track.Title, size: 13, weight: isCurrent ? FontWeight.SemiBold : FontWeight.Normal);
         title.MaxLines = 1;
+        title.VerticalAlignment = VerticalAlignment.Center;
         titleRow.Children.Add(title);
-        if (track.Explicit) titleRow.Children.Add(ExplicitBadge());
+        if (track.Explicit)
+        {
+            var badge = ExplicitBadge();
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(badge, 1);
+            titleRow.Children.Add(badge);
+        }
         texts.Children.Add(titleRow);
         var sub = Secondary(track.ArtistLine, size: 11);
         sub.MaxLines = 1;
@@ -754,6 +811,7 @@ public static class Ui
             case ShelfStyle.Chips:
             {
                 var wrap = new WrapPanel();
+                var hosts = new List<Border>();
                 foreach (var item in shelf.Items)
                 {
                     var host = new Border
@@ -762,14 +820,22 @@ public static class Ui
                         Margin = new Thickness(0, 0, 8, 8),
                         Child = ChipRow(item)
                     };
+                    hosts.Add(host);
                     wrap.Children.Add(host);
                 }
+                wrap.SizeChanged += (_, e) =>
+                {
+                    if (e.NewSize.Width <= 0) return;
+                    var width = Math.Min(240, Math.Max(160, e.NewSize.Width - 8));
+                    foreach (var host in hosts) host.Width = width;
+                };
                 panel.Children.Add(wrap);
                 break;
             }
             case ShelfStyle.List:
             {
                 var wrap = new WrapPanel();
+                var hosts = new List<Border>();
                 foreach (var item in shelf.Items)
                 {
                     var host = new Border
@@ -778,8 +844,15 @@ public static class Ui
                         Margin = new Thickness(0, 0, 12, 4),
                         Child = ListRow(item, showPill: false)
                     };
+                    hosts.Add(host);
                     wrap.Children.Add(host);
                 }
+                wrap.SizeChanged += (_, e) =>
+                {
+                    if (e.NewSize.Width <= 0) return;
+                    var width = Math.Min(360, Math.Max(180, e.NewSize.Width - 12));
+                    foreach (var host in hosts) host.Width = width;
+                };
                 panel.Children.Add(wrap);
                 break;
             }

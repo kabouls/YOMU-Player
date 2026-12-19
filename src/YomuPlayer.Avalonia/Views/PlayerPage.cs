@@ -29,11 +29,11 @@ public sealed class PlayerPage : UserControl
     private readonly Border _artHost;
     private readonly Image _coverImage = new() { Stretch = Stretch.UniformToFill };
     private readonly Border _artPlaceholder;
-    private readonly StackPanel _rightPane;
+    private readonly Grid _rightPane;
     private readonly global::Avalonia.Controls.Primitives.ToggleButton _queueTabButton;
     private readonly global::Avalonia.Controls.Primitives.ToggleButton _lyricsTabButton;
     private readonly TextBlock _queueSourceText;
-    private readonly StackPanel _queuePanel;
+    private readonly Grid _queuePanel;
     private readonly StackPanel _queueRowsHost = new();
     private readonly TextBlock _queueEmpty;
     private readonly Grid _lyricsPanel;
@@ -91,11 +91,13 @@ public sealed class PlayerPage : UserControl
         _layoutGrid.Children.Add(_leftPane);
 
         // Right: tabs + panels
-        _rightPane = new StackPanel { Spacing = 10, Margin = new Thickness(0, 12, 24, 12) };
+        _rightPane = new Grid { Margin = new Thickness(0, 12, 24, 12), RowSpacing = 10 };
+        _rightPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _rightPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetColumn(_rightPane, 1);
         _layoutGrid.Children.Add(_rightPane);
 
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var tabs = new WrapPanel { Orientation = Orientation.Horizontal };
         _queueTabButton = Ui.IconToggle("queue_music", SelectQueueTab, tooltip: "Up next");
         _queueTabButton.Content = TabContent("queue_music", "Up next");
         _queueTabButton.Width = double.NaN;
@@ -107,27 +109,45 @@ public sealed class PlayerPage : UserControl
         _lyricsTabButton.Width = double.NaN;
         _lyricsTabButton.Padding = new Thickness(14, 6);
         _lyricsTabButton.CornerRadius = new CornerRadius(8);
+        _queueTabButton.Margin = new Thickness(0, 0, 4, 4);
+        _lyricsTabButton.Margin = new Thickness(0, 0, 4, 4);
+        var saveQueue = Ui.Button("Save queue", () => Ui.Fire(SaveQueueAsync), tooltip: "Save queue to a playlist");
+        saveQueue.Margin = new Thickness(0, 0, 4, 4);
+        var clearQueue = Ui.Button("Clear queue", () => _player.ClearUpcoming(), tooltip: "Remove everything after the playing track");
+        clearQueue.Margin = new Thickness(0, 0, 4, 4);
         tabs.Children.Add(_queueTabButton);
         tabs.Children.Add(_lyricsTabButton);
-        tabs.Children.Add(Ui.Button("Save queue", () => Ui.Fire(SaveQueueAsync), tooltip: "Save queue to a playlist"));
-        tabs.Children.Add(Ui.Button("Clear queue", () => _player.ClearUpcoming(), tooltip: "Remove everything after the playing track"));
+        tabs.Children.Add(saveQueue);
+        tabs.Children.Add(clearQueue);
         _rightPane.Children.Add(tabs);
 
-        // Queue panel
-        _queuePanel = new StackPanel { Spacing = 8 };
+        // Queue panel (star row keeps the list scrollable at short window heights)
+        _queuePanel = new Grid { RowSpacing = 8, MinHeight = 0 };
+        _queuePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _queuePanel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 0 });
+        _queuePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(_queuePanel, 1);
         _queueSourceText = Ui.Secondary("This queue");
         _queuePanel.Children.Add(_queueSourceText);
-        var queueScroll = new ScrollViewer { VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, MaxHeight = 900 };
+        var queueScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            MinHeight = 0
+        };
         queueScroll.Content = _queueRowsHost;
         SmoothScroll.Attach(queueScroll);
+        Grid.SetRow(queueScroll, 1);
         _queuePanel.Children.Add(queueScroll);
         _queueEmpty = Ui.Secondary("Nothing in the queue yet. Play a song to get started.");
         _queueEmpty.IsVisible = false;
+        Grid.SetRow(_queueEmpty, 2);
         _queuePanel.Children.Add(_queueEmpty);
         _rightPane.Children.Add(_queuePanel);
 
         // Lyrics panel
-        _lyricsPanel = new Grid { IsVisible = false };
+        _lyricsPanel = new Grid { IsVisible = false, MinHeight = 0 };
+        Grid.SetRow(_lyricsPanel, 1);
         _lyricsBlock = Ui.Text("", size: 17);
         _lyricsBlock.LineHeight = 28;
         _lyricsFooter = Ui.Secondary("", size: 12);
@@ -138,9 +158,10 @@ public sealed class PlayerPage : UserControl
         _lyricsScroller = new ScrollViewer
         {
             VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Content = lyricsStack,
             IsVisible = false,
-            MaxHeight = 900
+            MinHeight = 0
         };
         SmoothScroll.Attach(_lyricsScroller);
         _lyricsTimer.Tick += (_, _) => UpdateSyncedHighlight();
@@ -304,7 +325,7 @@ public sealed class PlayerPage : UserControl
                 customizeMenu: menu =>
                 {
                     menu.Items.Add(new Separator());
-                    var remove = new MenuItem { Header = "Remove from queue", IsEnabled = !vmEntry.IsCurrent };
+                    var remove = new MenuItem { Header = "Remove from queue", IsEnabled = !vmEntry.IsCurrent, Icon = Icons.Create("delete", 16) };
                     remove.Click += (_, _) => _player.Queue.RemoveAt(vmEntry.OrderIndex);
                     menu.Items.Add(remove);
                 }));
@@ -425,6 +446,8 @@ public sealed class PlayerPage : UserControl
                 Text = line.Text,
                 FontSize = 17,
                 LineHeight = 28,
+                TextWrapping = TextWrapping.Wrap,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 Foreground = Ui.Brush(0x8C, 0xFF, 0xFF, 0xFF),
                 Cursor = new Cursor(StandardCursorType.Hand)
             };

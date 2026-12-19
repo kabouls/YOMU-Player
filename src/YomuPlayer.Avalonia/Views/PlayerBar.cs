@@ -198,19 +198,29 @@ public sealed class PlayerBar : UserControl
 
         _nowTitle = Ui.Text("Nothing playing", weight: FontWeight.SemiBold);
         _nowTitle.MaxLines = 1;
+        _nowTitle.TextWrapping = TextWrapping.NoWrap;
         _nowArtist = Ui.Secondary("");
         _nowArtist.MaxLines = 1;
+        _nowArtist.TextWrapping = TextWrapping.NoWrap;
         _nowExplicitBadge = Ui.ExplicitBadge();
         _nowExplicitBadge.IsVisible = false;
-        var artistRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var artistRow = new Grid();
+        artistRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        artistRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _nowArtist.VerticalAlignment = VerticalAlignment.Center;
         artistRow.Children.Add(_nowArtist);
+        _nowExplicitBadge.Margin = new Thickness(6, 0, 0, 0);
+        Grid.SetColumn(_nowExplicitBadge, 1);
         artistRow.Children.Add(_nowExplicitBadge);
 
-        var nowStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        var nowStack = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        nowStack.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        nowStack.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         nowStack.Children.Add(artGrid);
-        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 };
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420, Margin = new Thickness(12, 0, 0, 0) };
         texts.Children.Add(_nowTitle);
         texts.Children.Add(artistRow);
+        Grid.SetColumn(texts, 1);
         nowStack.Children.Add(texts);
 
         var nowPlayingButton = new Button
@@ -220,8 +230,8 @@ public sealed class PlayerBar : UserControl
             BorderThickness = new Thickness(0),
             Padding = new Thickness(6),
             CornerRadius = new CornerRadius(8),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
             Cursor = new Cursor(StandardCursorType.Hand)
         };
@@ -261,7 +271,8 @@ public sealed class PlayerBar : UserControl
             MinWidth = 0,
             Padding = new Thickness(0),
             Background = Ui.Transparent,
-            BorderThickness = new Thickness(0)
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         ToolTip.SetTip(muteButton, "Mute");
         muteButton.Click += (_, _) => _player.ToggleMute();
@@ -299,7 +310,8 @@ public sealed class PlayerBar : UserControl
             MinWidth = 0,
             Padding = new Thickness(0),
             Background = Ui.Transparent,
-            BorderThickness = new Thickness(0)
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         ToolTip.SetTip(_repeatButton, "Repeat: off / all / one");
         _repeatButton.Click += (_, _) => CycleRepeat();
@@ -317,7 +329,8 @@ public sealed class PlayerBar : UserControl
             MinWidth = 0,
             Padding = new Thickness(0),
             Background = Ui.Transparent,
-            BorderThickness = new Thickness(0)
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         ToolTip.SetTip(_togglePlayerButton, "Open player");
         _togglePlayerButton.Click += (_, _) => TogglePlayerRequested?.Invoke();
@@ -374,7 +387,8 @@ public sealed class PlayerBar : UserControl
         _volumePanel.IsVisible = !narrow;
         _timeText.IsVisible = !narrow;
         _shuffleToggle.IsVisible = !narrow;
-        _devicesButton.IsVisible = !narrow;
+        // The devices button stays available at 640 px: audio output is a core control, and
+        // the now-playing title is constrained/trimmed so the bar still fits.
     }
 
     // While a track is being prepared the previous audio is already stopped; make that unmistakable.
@@ -585,21 +599,7 @@ public sealed class PlayerBar : UserControl
         ToolTip.SetTip(_togglePlayerButton, open ? "Close player" : "Open player");
     }
 
-    // Only this PC exists today; the list is fed by AppServices so a phone/TV endpoint shows up without UI changes.
-    private void ShowDevicesFlyout()
-    {
-        var panel = new StackPanel { Spacing = 6, Margin = new Thickness(12) };
-        foreach (var device in AppServices.Devices)
-        {
-            panel.Children.Add(Ui.Text(device.IsLocal ? device.DeviceName + " (this device)" : device.DeviceName, size: 13));
-        }
-        panel.Children.Add(new Border { Height = 1, Background = Ui.Brush(0xFF, 0x2A, 0x2A, 0x2A) });
-        panel.Children.Add(Ui.Secondary("Phone and TV control is coming with the mobile app", size: 12));
-
-        var flyout = new Flyout { Content = panel };
-        var anchor = _devicesButton;
-        flyout.ShowAt(anchor);
-    }
+    private void ShowDevicesFlyout() => AudioDevicePicker.Show(_devicesButton);
 
     private void ShowSettingsFlyout()
     {
@@ -867,12 +867,15 @@ public sealed class PlayerBar : UserControl
         };
         panel.Children.Add(topToggle);
 
+        var top = TopLevel.GetTopLevel(this);
+        var availableHeight = top?.ClientSize.Height > 0 ? top.ClientSize.Height : 720;
         var flyout = new Flyout
         {
             Content = new ScrollViewer
             {
                 Content = panel,
-                MaxHeight = 560,
+                MaxHeight = Math.Clamp(availableHeight - 120, 200, 560),
+                VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
             }
         };

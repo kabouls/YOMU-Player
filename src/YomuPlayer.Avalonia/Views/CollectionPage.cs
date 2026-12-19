@@ -32,10 +32,13 @@ public sealed class CollectionPage : UserControl
     private readonly Button _deleteButton;
     private readonly ProgressBar _busy;
     private readonly Button _loadMoreButton;
-    private readonly StackPanel _artistLinksRow;
+    private readonly Grid _coverHost;
+    private readonly StackPanel _headerTexts;
+    private readonly WrapPanel _headerButtons;
+    private readonly WrapPanel _artistLinksRow;
     private readonly TextBlock _artistLinksLabel;
-    private readonly WrapPanel _artistLinks;
     private readonly ObservableCollection<TrackRowData> _rowItems = new();
+    private bool? _compactHeader;
 
     private sealed record TrackRowData(Track Track, int Index, Func<int, Task> Play, bool CanEdit);
     private readonly TextBlock _emptyText;
@@ -53,7 +56,7 @@ public sealed class CollectionPage : UserControl
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var coverHost = new Grid { Width = 224, Height = 234, VerticalAlignment = VerticalAlignment.Top };
+        _coverHost = new Grid { Width = 224, Height = 234, VerticalAlignment = VerticalAlignment.Top };
         for (var i = 0; i < 2; i++)
         {
             var bar = new Border
@@ -66,7 +69,7 @@ public sealed class CollectionPage : UserControl
                 IsVisible = false
             };
             _stackBars[i] = bar;
-            coverHost.Children.Add(bar);
+            _coverHost.Children.Add(bar);
         }
         _coverBorder = new Border
         {
@@ -92,12 +95,12 @@ public sealed class CollectionPage : UserControl
             _collageGrid.Children.Add(cell);
         }
         _coverBorder.Child = _collageGrid;
-        coverHost.Children.Add(_coverBorder);
-        header.Children.Add(coverHost);
+        _coverHost.Children.Add(_coverBorder);
+        header.Children.Add(_coverHost);
 
-        var headerTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Spacing = 8 };
-        headerTexts.Margin = new Thickness(28, 0, 0, 0);
-        Grid.SetColumn(headerTexts, 1);
+        _headerTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Spacing = 8 };
+        _headerTexts.Margin = new Thickness(28, 0, 0, 0);
+        Grid.SetColumn(_headerTexts, 1);
         _kindPill = new Border
         {
             CornerRadius = new CornerRadius(4),
@@ -106,24 +109,25 @@ public sealed class CollectionPage : UserControl
         };
         _kindText = new TextBlock { FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.White };
         _kindPill.Child = _kindText;
-        headerTexts.Children.Add(_kindPill);
+        _headerTexts.Children.Add(_kindPill);
         _titleText = Ui.Text("", size: 32, weight: FontWeight.SemiBold);
         _titleText.MaxLines = 2;
-        headerTexts.Children.Add(_titleText);
+        _headerTexts.Children.Add(_titleText);
         _subtitleText = Ui.Secondary("");
-        headerTexts.Children.Add(_subtitleText);
+        _headerTexts.Children.Add(_subtitleText);
 
-        _artistLinksRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, IsVisible = false };
+        // Wrap the label and artist links instead of nesting a WrapPanel inside a horizontal
+        // StackPanel, which measures the inner panel with unbounded width and never wraps.
+        _artistLinksRow = new WrapPanel { Orientation = Orientation.Horizontal, IsVisible = false };
         _artistLinksLabel = Ui.Secondary("");
+        _artistLinksLabel.Margin = new Thickness(0, 0, 6, 0);
         _artistLinksRow.Children.Add(_artistLinksLabel);
-        _artistLinks = new WrapPanel { Orientation = Orientation.Horizontal };
-        _artistLinksRow.Children.Add(_artistLinks);
-        headerTexts.Children.Add(_artistLinksRow);
+        _headerTexts.Children.Add(_artistLinksRow);
 
         _statsText = Ui.Secondary("");
-        headerTexts.Children.Add(_statsText);
+        _headerTexts.Children.Add(_statsText);
 
-        var headerButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 8, 0, 0) };
+        _headerButtons = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         _playAllButton = Ui.IconTextButton("play_arrow", "Play", () => Ui.Fire(PlayAllAsync), accent: true);
         _playAllButton.IsEnabled = false;
         _shuffleButton = Ui.IconTextButton("shuffle", "Shuffle", () => Ui.Fire(ShuffleAsync));
@@ -131,14 +135,46 @@ public sealed class CollectionPage : UserControl
         _deleteButton = Ui.IconTextButton("delete", "Delete", () => Ui.Fire(DeleteAsync), tooltip: "Delete this playlist");
         _deleteButton.IsVisible = false;
         _busy = new ProgressBar { IsIndeterminate = true, Width = 28, Height = 28, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
-        headerButtons.Children.Add(_playAllButton);
-        headerButtons.Children.Add(_shuffleButton);
-        headerButtons.Children.Add(_deleteButton);
-        headerButtons.Children.Add(_busy);
-        headerTexts.Children.Add(headerButtons);
-        header.Children.Add(headerTexts);
+        _playAllButton.Margin = new Thickness(0, 0, 10, 6);
+        _shuffleButton.Margin = new Thickness(0, 0, 10, 6);
+        _deleteButton.Margin = new Thickness(0, 0, 10, 6);
+        _busy.Margin = new Thickness(0, 0, 10, 6);
+        _headerButtons.Children.Add(_playAllButton);
+        _headerButtons.Children.Add(_shuffleButton);
+        _headerButtons.Children.Add(_deleteButton);
+        _headerButtons.Children.Add(_busy);
+        _headerTexts.Children.Add(_headerButtons);
+        header.Children.Add(_headerTexts);
         Grid.SetRow(header, 0);
         rootGrid.Children.Add(header);
+
+        // Below ~600px of content width (640px window with the sidebar open), shrink the cover
+        // and let the header actions/artist links wrap instead of squeezing the title column.
+        void ApplyHeaderWidth(double width)
+        {
+            if (width <= 0) return;
+            var compact = width < 600;
+            if (_compactHeader == compact) return;
+            _compactHeader = compact;
+            var size = compact ? 112 : 224;
+            var stackMargin = compact ? 14 : 28;
+            var secondMargin = compact ? 7 : 14;
+            _coverHost.Width = size;
+            _coverHost.Height = compact ? 118 : 234;
+            _coverBorder.Width = size;
+            _coverBorder.Height = size;
+            _stackBars[0].Margin = new Thickness(stackMargin, 0, stackMargin, 0);
+            _stackBars[1].Margin = new Thickness(secondMargin, 7, secondMargin, 0);
+            _headerTexts.Margin = new Thickness(compact ? 16 : 28, 0, 0, 0);
+            _headerTexts.Spacing = compact ? 5 : 8;
+            _titleText.FontSize = compact ? 24 : 32;
+            _titleText.MaxLines = compact ? 3 : 2;
+            var padding = compact ? new Thickness(14, 8, 14, 8) : new Thickness(20, 10, 20, 10);
+            _playAllButton.Padding = padding;
+            _shuffleButton.Padding = padding;
+            _deleteButton.Padding = padding;
+        }
+        header.SizeChanged += (_, e) => ApplyHeaderWidth(e.NewSize.Width);
 
         var tracksView = new ItemsControl
         {
@@ -229,7 +265,8 @@ public sealed class CollectionPage : UserControl
             if (topArtists.Count > 0)
             {
                 _artistLinksLabel.Text = item.Kind == MediaKind.Album ? "By " : "Top artists:";
-                _artistLinks.Children.Clear();
+                while (_artistLinksRow.Children.Count > 1)
+                    _artistLinksRow.Children.RemoveAt(_artistLinksRow.Children.Count - 1);
                 for (var i = 0; i < topArtists.Count; i++)
                 {
                     var artist = topArtists[i];
@@ -239,11 +276,13 @@ public sealed class CollectionPage : UserControl
                         Content = Ui.Secondary(label),
                         Padding = new Thickness(0),
                         MinHeight = 0,
+                        Margin = new Thickness(0, 0, 6, 0),
                         Background = Ui.Transparent,
-                        BorderThickness = new Thickness(0)
+                        BorderThickness = new Thickness(0),
+                        Cursor = new global::Avalonia.Input.Cursor(global::Avalonia.Input.StandardCursorType.Hand)
                     };
                     link.Click += (_, _) => AppServices.OpenArtist(artist);
-                    _artistLinks.Children.Add(link);
+                    _artistLinksRow.Children.Add(link);
                 }
                 _artistLinksRow.IsVisible = true;
             }

@@ -45,14 +45,17 @@ public sealed class ProfilePage : UserControl
         pageStack.Children.Add(_signedOutPanel);
 
         _signedInPanel = new StackPanel { Spacing = 12, IsVisible = false };
-        var profileRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        var profileRow = new Grid();
+        profileRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        profileRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _avatarHost = new Border { Width = 72, Height = 72, CornerRadius = new CornerRadius(36), ClipToBounds = true, Background = Ui.CardBrush };
         profileRow.Children.Add(_avatarHost);
-        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Margin = new Thickness(16, 0, 0, 0) };
         _nameText = Ui.Text("", size: 20, weight: FontWeight.SemiBold);
         texts.Children.Add(_nameText);
         _emailText = Ui.Secondary("");
         texts.Children.Add(_emailText);
+        Grid.SetColumn(texts, 1);
         profileRow.Children.Add(texts);
         _signedInPanel.Children.Add(profileRow);
 
@@ -65,7 +68,6 @@ public sealed class ProfilePage : UserControl
         }
         AddButton("Liked Music", Liked);
         AddButton("Manage Google account", () => Ui.Fire(ManageAccountAsync));
-        AddButton("Check for updates", () => Ui.Fire(CheckUpdatesAsync));
         AddButton("Sign out", SignOut);
         _signedInPanel.Children.Add(buttons);
         _updateStatusText = Ui.Secondary("");
@@ -101,8 +103,8 @@ public sealed class ProfilePage : UserControl
         {
             Watermark = "Discord Application ID",
             Text = AppSettings.Current.DiscordClientId,
-            Width = 340,
-            HorizontalAlignment = HorizontalAlignment.Left
+            MaxWidth = 340,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         _discordClientIdBox.LostFocus += (_, _) =>
         {
@@ -129,8 +131,8 @@ public sealed class ProfilePage : UserControl
         {
             Watermark = "Last.fm API key",
             Text = AppSettings.Current.LastFmApiKey,
-            Width = 340,
-            HorizontalAlignment = HorizontalAlignment.Left
+            MaxWidth = 340,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         _lastFmKeyBox.LostFocus += (_, _) =>
         {
@@ -144,8 +146,8 @@ public sealed class ProfilePage : UserControl
             Watermark = "Last.fm API secret",
             PasswordChar = '\u2022',
             Text = AppSettings.Current.LastFmApiSecret,
-            Width = 340,
-            HorizontalAlignment = HorizontalAlignment.Left
+            MaxWidth = 340,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         _lastFmSecretBox.LostFocus += (_, _) =>
         {
@@ -163,8 +165,8 @@ public sealed class ProfilePage : UserControl
         {
             Watermark = "Paste SAPISID cookie value or full Cookie header",
             PasswordChar = '\u2022',
-            Width = 340,
-            HorizontalAlignment = HorizontalAlignment.Left
+            MaxWidth = 340,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         integrations.Children.Add(_ytCookieBox);
         var ytCookieButtons = new WrapPanel { Orientation = Orientation.Horizontal };

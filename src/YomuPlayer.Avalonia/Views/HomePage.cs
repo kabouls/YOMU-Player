@@ -46,26 +46,54 @@ public sealed class HomePage : UserControl
         var header = new Grid { Margin = new Thickness(0, 4, 0, 0) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var headerTexts = new StackPanel { Spacing = 2 };
         headerTexts.Children.Add(Ui.Heading("For You"));
         headerTexts.Children.Add(Ui.Secondary("Built from your Liked Music"));
         header.Children.Add(headerTexts);
 
-        var headerButtons = new StackPanel
+        var headerButtons = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0)
         };
+        var genresButton = Ui.Button("Genres", () => Ui.Fire(GenresAsync),
+            tooltip: "Pick a YouTube Music genre for a Home row");
+        genresButton.Margin = new Thickness(0, 0, 8, 4);
+        headerButtons.Children.Add(genresButton);
         _shuffleToggle = Ui.IconToggle("shuffle", () => { }, tooltip: "Shuffle the For You shelves");
+        _shuffleToggle.Margin = new Thickness(0, 0, 8, 4);
         // IconToggle reports its post-click state through Click; use IsChecked after the toggle flips.
         _shuffleToggle.Click += (_, _) => Ui.Fire(ShuffleToggleAsync);
         headerButtons.Children.Add(_shuffleToggle);
-        headerButtons.Children.Add(Ui.Button("Refresh", () => Ui.Fire(RefreshAsync)));
-        headerButtons.Margin = new Thickness(12, 0, 0, 0);
+        var refreshButton = Ui.Button("Refresh", () => Ui.Fire(RefreshAsync));
+        refreshButton.Margin = new Thickness(0, 0, 0, 4);
+        headerButtons.Children.Add(refreshButton);
         Grid.SetColumn(headerButtons, 1);
         header.Children.Add(headerButtons);
+        header.SizeChanged += (_, e) =>
+        {
+            var compact = e.NewSize.Width > 0 && e.NewSize.Width < 500;
+            if (compact)
+            {
+                Grid.SetRow(headerButtons, 1);
+                Grid.SetColumn(headerButtons, 0);
+                Grid.SetColumnSpan(headerButtons, 2);
+                headerButtons.HorizontalAlignment = HorizontalAlignment.Left;
+                headerButtons.Margin = new Thickness(0, 8, 0, 0);
+            }
+            else
+            {
+                Grid.SetRow(headerButtons, 0);
+                Grid.SetColumn(headerButtons, 1);
+                Grid.SetColumnSpan(headerButtons, 1);
+                headerButtons.HorizontalAlignment = HorizontalAlignment.Right;
+                headerButtons.Margin = new Thickness(12, 0, 0, 0);
+            }
+        };
         _forYouPanel.Children.Add(header);
 
         _forYouLoading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
@@ -229,7 +257,9 @@ public sealed class HomePage : UserControl
             {
                 try
                 {
-                    var shelves = AppServices.Auth.IsSignedIn
+                    var signedIn = AppServices.Auth.IsSignedIn;
+                    var genreTask = signedIn ? AppServices.GetGenreRecommendationShelfAsync() : null;
+                    var shelves = signedIn
                         ? await AppServices.GetForYouShelvesAsync(_shuffle)
                         : Array.Empty<Shelf>();
                     var session = SessionTracks();
@@ -247,6 +277,15 @@ public sealed class HomePage : UserControl
 
                     var history = SessionHistoryShelf(session);
                     if (history is not null) _forYouShelvesHost.Children.Add(Ui.ShelfView(history));
+
+                    if (genreTask is not null && await genreTask is { } genre)
+                    {
+                        var items = genre.Items
+                            .Where(i => !played.Contains(i.Track?.VideoId ?? i.VideoId ?? ""))
+                            .ToList();
+                        if (items.Count > 0)
+                            _forYouShelvesHost.Children.Add(Ui.ShelfView(genre with { Items = items }));
+                    }
 
                     _forYouEmpty.IsVisible = _forYouShelvesHost.Children.Count == 0;
                     return;
@@ -322,6 +361,35 @@ public sealed class HomePage : UserControl
     {
         if (index < 0 || index >= _likedTracks.Count) return Task.CompletedTask;
         return AppServices.PlayCollectionAsync(_likedTracks, index, shuffle: null, sourceTitle: "Liked Music");
+    }
+
+    private async Task GenresAsync()
+    {
+        try
+        {
+            var genres = await AppServices.GetGenresAsync();
+            if (genres.Count == 0)
+            {
+                AppServices.ReportError("YouTube Music did not return any genres.");
+                return;
+            }
+
+            var (result, genre) = await Dialogs.GenrePickerAsync(genres, AppSettings.Current.GenreBrowseId);
+            if (result == DialogResult.Primary)
+            {
+                AppServices.SetGenre(genre);
+                await LoadForYouAsync();
+            }
+            else if (result == DialogResult.Secondary)
+            {
+                AppServices.SetGenre(null);
+                await LoadForYouAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppServices.ReportError(ex.Message);
+        }
     }
 
     private async Task ShuffleToggleAsync()

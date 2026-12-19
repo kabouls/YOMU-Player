@@ -27,6 +27,7 @@ public sealed class LibraryPage : UserControl
     private readonly WrapPanel _playlistsHost = new();
     private readonly TextBlock _playlistsEmpty;
     private readonly WrapPanel _historyHost = new();
+    private readonly List<Border> _historyCards = new();
     private readonly TextBlock _historyEmpty;
 
     public LibraryPage()
@@ -47,12 +48,15 @@ public sealed class LibraryPage : UserControl
         _signedOutPanel = new StackPanel { Spacing = 12, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
         _signedOutPanel.Children.Add(Ui.Secondary(
             "Sign in with your Google account to see your liked songs, playlists and recommendations."));
-        var signInRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        var signInRow = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         _signInButton = Ui.AccentButton("Sign in with Google", () => Ui.Fire(SignInAsync));
+        _signInButton.Margin = new Thickness(0, 0, 12, 8);
         signInRow.Children.Add(_signInButton);
         _signInBusy = new ProgressBar { IsIndeterminate = true, Width = 24, Height = 24, IsVisible = false };
+        _signInBusy.Margin = new Thickness(0, 0, 12, 8);
         signInRow.Children.Add(_signInBusy);
         _cancelSignInButton = Ui.Button("Cancel", CancelSignIn);
+        _cancelSignInButton.Margin = new Thickness(0, 0, 0, 8);
         _cancelSignInButton.IsVisible = false;
         signInRow.Children.Add(_cancelSignInButton);
         _signedOutPanel.Children.Add(signInRow);
@@ -93,20 +97,27 @@ public sealed class LibraryPage : UserControl
 
         // Signed in
         _signedInPanel = new StackPanel { Spacing = 16, IsVisible = false };
-        var profileRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+        var profileRow = new Grid();
+        profileRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        profileRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _avatarHost = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(28), ClipToBounds = true, Background = Ui.CardBrush };
         profileRow.Children.Add(_avatarHost);
-        var profileTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        var profileTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Margin = new Thickness(14, 0, 0, 0) };
         _nameText = Ui.Text("", size: 20, weight: FontWeight.SemiBold);
         profileTexts.Children.Add(_nameText);
         _emailText = Ui.Secondary("", size: 12);
         profileTexts.Children.Add(_emailText);
+        Grid.SetColumn(profileTexts, 1);
         profileRow.Children.Add(profileTexts);
         _signedInPanel.Children.Add(profileRow);
 
-        var accountButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        accountButtons.Children.Add(Ui.AccentButton("Liked songs", LikedSongs));
-        accountButtons.Children.Add(Ui.Button("Sign out", SignOut));
+        var accountButtons = new WrapPanel { Orientation = Orientation.Horizontal };
+        var likedButton = Ui.AccentButton("Liked songs", LikedSongs);
+        likedButton.Margin = new Thickness(0, 0, 10, 8);
+        accountButtons.Children.Add(likedButton);
+        var signOutButton = Ui.Button("Sign out", SignOut);
+        signOutButton.Margin = new Thickness(0, 0, 0, 8);
+        accountButtons.Children.Add(signOutButton);
         _signedInPanel.Children.Add(accountButtons);
 
         var playlistsHeader = new Grid();
@@ -142,6 +153,7 @@ public sealed class LibraryPage : UserControl
             "Your library is loaded from your Google account. Playlists open in the normal browse view; liked songs open as a collection you can play or shuffle."));
         pageStack.Children.Add(_signedInPanel);
 
+        _historyHost.SizeChanged += (_, e) => UpdateHistoryWidths(e.NewSize.Width);
         Content = scroll;
         DetachedFromVisualTree += (_, _) =>
         {
@@ -198,6 +210,7 @@ public sealed class LibraryPage : UserControl
         {
             _playlistsHost.Children.Clear();
             _historyHost.Children.Clear();
+            _historyCards.Clear();
             _playlistsEmpty.IsVisible = false;
             _historyEmpty.IsVisible = false;
             _resetClientLink.IsVisible = auth.HasClient;
@@ -235,16 +248,29 @@ public sealed class LibraryPage : UserControl
     private void FillHistory()
     {
         _historyHost.Children.Clear();
+        _historyCards.Clear();
         foreach (var entry in PlaybackHistory.Items.Where(e => !AppServices.IsDisliked(e.VideoId)).Take(20))
         {
             var track = PlaybackHistory.ToTrack(entry);
             var subtitle = string.IsNullOrWhiteSpace(entry.Album) ? entry.Artists : $"{entry.Artists} • {entry.Album}";
             var item = new MediaItem(MediaKind.Song, entry.Title, subtitle,
                 entry.ThumbnailUrl, VideoId: entry.VideoId, Track: track);
-            var host = new Border { Width = 380, Margin = new Thickness(0, 0, 12, 4), Child = Ui.ListRow(item) };
+            var host = new Border { Margin = new Thickness(0, 0, 12, 4), Child = Ui.ListRow(item) };
+            _historyCards.Add(host);
             _historyHost.Children.Add(host);
         }
+        UpdateHistoryWidths(_historyHost.Bounds.Width);
         _historyEmpty.IsVisible = _historyHost.Children.Count == 0;
+    }
+
+    private void UpdateHistoryWidths(double available)
+    {
+        if (available <= 0 || _historyCards.Count == 0) return;
+        var columns = available >= 760 ? 2 : 1;
+        const double gap = 12;
+        var width = (available - columns * gap) / columns;
+        if (width <= 0) return;
+        foreach (var card in _historyCards) card.Width = width;
     }
 
     private async Task NewPlaylistAsync()

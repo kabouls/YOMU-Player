@@ -14,9 +14,19 @@ public sealed partial class MainWindow
 {
     private Grid BuildLitePanel()
     {
-        var panel = new Grid { Background = Ui.Brush(0xFF, 0x00, 0x00, 0x00), Margin = new Thickness(20, 8, 26, 14) };
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Spacing = 8 };
-        panel.Children.Add(stack);
+        // Row-based layout: the title, transport and volume rows keep their natural height while
+        // the queue takes the remaining star row and scrolls inside it, so nothing is clipped at
+        // the 420x360 Lite window (or when the UI font scales up).
+        var panel = new Grid
+        {
+            Background = Ui.Brush(0xFF, 0x00, 0x00, 0x00),
+            Margin = new Thickness(20, 8, 26, 14),
+            RowSpacing = 8
+        };
+        panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 0 });
 
         _liteTitle = Ui.Text("Nothing playing", size: 16, weight: FontWeight.SemiBold);
         _liteTitle.MaxLines = 1;
@@ -25,24 +35,27 @@ public sealed partial class MainWindow
         var titles = new StackPanel { Spacing = 2 };
         titles.Children.Add(_liteTitle);
         titles.Children.Add(_liteArtist);
-        stack.Children.Add(titles);
+        Grid.SetRow(titles, 0);
+        panel.Children.Add(titles);
 
-        var controls = new Grid();
-        for (var i = 0; i < 7; i++)
-            controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // Centered horizontal transport strip, like the Windows mini player. It fits the 374px
+        // content width at 420px logical (7 controls, 12px spacing) without star-column stretching.
+        var controls = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
 
         _liteShuffle = Ui.IconToggle("shuffle", () =>
         {
             // ToggleButton flips IsChecked before Click; sync the queue to it.
             AppServices.Player.Queue.Shuffle = _liteShuffle.IsChecked == true;
         }, tooltip: "Shuffle", size: 40);
-        _liteShuffle.HorizontalAlignment = HorizontalAlignment.Center;
-        Grid.SetColumn(_liteShuffle, 0);
         controls.Children.Add(_liteShuffle);
 
         var prev = Ui.IconButton("skip_previous", () => Ui.Fire(() => AppServices.Player.PreviousAsync()), tooltip: "Previous", size: 40, iconSize: 20);
-        prev.HorizontalAlignment = HorizontalAlignment.Center;
-        Grid.SetColumn(prev, 1);
         controls.Children.Add(prev);
 
         _litePlayIcon = Icons.Create("play_arrow", 20);
@@ -57,16 +70,14 @@ public sealed partial class MainWindow
             Background = Ui.AccentBrush,
             Foreground = Ui.White,
             BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Center
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         ToolTip.SetTip(play, "Play / pause");
         play.Click += (_, _) => AppServices.Player.TogglePause();
-        Grid.SetColumn(play, 2);
         controls.Children.Add(play);
 
         var next = Ui.IconButton("skip_next", () => Ui.Fire(() => AppServices.Player.NextAsync()), tooltip: "Next", size: 40, iconSize: 20);
-        next.HorizontalAlignment = HorizontalAlignment.Center;
-        Grid.SetColumn(next, 3);
         controls.Children.Add(next);
 
         _liteRepeatIcon = Icons.Create("repeat", 20); _liteRepeatIcon.Opacity = 0.5;
@@ -79,26 +90,25 @@ public sealed partial class MainWindow
             Padding = new Thickness(0),
             Background = Ui.Transparent,
             BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Center
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         ToolTip.SetTip(_liteRepeatButton, "Repeat: off / all / one");
         _liteRepeatButton.Click += (_, _) => LiteRepeat();
-        Grid.SetColumn(_liteRepeatButton, 4);
         controls.Children.Add(_liteRepeatButton);
 
         _liteLikeIcon = Icons.Create("thumb_up", 20); _liteLikeIcon.Opacity = 0.55;
         _liteLikeButton = MakeLiteRatingButton(_liteLikeIcon, "Like this song");
         _liteLikeButton.Click += (_, _) => Ui.Fire(() => ToggleLiteRatingAsync(TrackRating.Like));
-        Grid.SetColumn(_liteLikeButton, 5);
         controls.Children.Add(_liteLikeButton);
 
         _liteDislikeIcon = Icons.Create("thumb_down", 20); _liteDislikeIcon.Opacity = 0.55;
         _liteDislikeButton = MakeLiteRatingButton(_liteDislikeIcon, "Dislike this song");
         _liteDislikeButton.Click += (_, _) => Ui.Fire(() => ToggleLiteRatingAsync(TrackRating.Dislike));
-        Grid.SetColumn(_liteDislikeButton, 6);
         controls.Children.Add(_liteDislikeButton);
 
-        stack.Children.Add(controls);
+        Grid.SetRow(controls, 1);
+        panel.Children.Add(controls);
 
         // Volume fills the left side; device/settings stay on the right.
         var volumeRow = new Grid();
@@ -119,7 +129,8 @@ public sealed partial class MainWindow
             MinWidth = 0,
             Padding = new Thickness(0),
             Background = Ui.Transparent,
-            BorderThickness = new Thickness(0)
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         ToolTip.SetTip(mute, "Mute");
         mute.Click += (_, _) => AppServices.Player.ToggleMute();
@@ -131,6 +142,7 @@ public sealed partial class MainWindow
             Maximum = 100,
             Value = 70,
             Height = 36,
+            MinWidth = 0,
             VerticalAlignment = VerticalAlignment.Center
         };
         Ui.StyleSlider(_liteVolume);
@@ -160,22 +172,24 @@ public sealed partial class MainWindow
 
         var rightButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         Grid.SetColumn(rightButtons, 1);
-        var devices = Ui.IconButton("devices", () => Ui.Fire(LiteDevicesAsync), tooltip: "Playback devices", size: 34, iconSize: 20);
+        _liteDevicesButton = Ui.IconButton("devices", () => LiteDevices(), tooltip: "Playback devices", size: 34, iconSize: 20);
         var settings = Ui.IconButton("settings", () => Ui.Fire(LiteSettingsAsync), tooltip: "Settings", size: 34, iconSize: 20);
-        rightButtons.Children.Add(devices);
+        rightButtons.Children.Add(_liteDevicesButton);
         rightButtons.Children.Add(settings);
         volumeRow.Children.Add(rightButtons);
-        stack.Children.Add(volumeRow);
+        Grid.SetRow(volumeRow, 2);
+        panel.Children.Add(volumeRow);
 
         var queueScroll = new ScrollViewer
         {
-            MaxHeight = 150,
             VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            Content = _liteQueueHost
+            Content = _liteQueueHost,
+            MinHeight = 0
         };
         SmoothScroll.Attach(queueScroll);
-        stack.Children.Add(queueScroll);
+        Grid.SetRow(queueScroll, 3);
+        panel.Children.Add(queueScroll);
 
         return panel;
     }
@@ -397,12 +411,7 @@ public sealed partial class MainWindow
         return row;
     }
 
-    private async Task LiteDevicesAsync()
-    {
-        var names = string.Join("\n", AppServices.Devices.Select(d => d.DeviceName));
-        await Dialogs.InfoAsync("Playback devices",
-            string.IsNullOrWhiteSpace(names) ? "This PC" : "This PC\n" + names);
-    }
+    private void LiteDevices() => AudioDevicePicker.Show(_liteDevicesButton);
 
     private async Task LiteSettingsAsync()
     {
