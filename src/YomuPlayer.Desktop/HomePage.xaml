@@ -78,7 +78,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2" MinWidth="0">
                             <TextBlock Text="For You" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                            <TextBlock Text="Built from your Liked Music" TextWrapping="Wrap"
+                            <TextBlock Text="Built from your Liked Music and recent listening" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <local:WrapPanel x:Name="ForYouActions" Grid.Column="1" Spacing="8"

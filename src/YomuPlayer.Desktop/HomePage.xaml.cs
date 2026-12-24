@@ -119,11 +119,21 @@ public sealed partial class HomePage : Page
             {
                 try
                 {
+                    var mixedTask = AppServices.GetMixedForYouShelfAsync(_shuffle);
                     var genreTask = AppServices.GetGenreRecommendationShelfAsync();
                     var shelves = await AppServices.GetForYouShelvesAsync(_shuffle);
                     var session = SessionTracks();
                     var played = session.Select(t => t.VideoId).ToHashSet(StringComparer.Ordinal);
                     ForYouShelves.Clear();
+
+                    if (await mixedTask is { } mixed)
+                    {
+                        var mixedItems = mixed.Items
+                            .Where(i => !played.Contains(i.Track?.VideoId ?? i.VideoId ?? ""))
+                            .ToList();
+                        if (mixedItems.Count > 0)
+                            ForYouShelves.Add(new ShelfVM(mixed with { Items = mixedItems }));
+                    }
 
                     // One discovery shelf: the existing artist recommendation with every session track
                     // removed. The other shelf is the session itself, shown in random order.
