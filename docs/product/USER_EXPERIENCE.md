@@ -65,6 +65,9 @@ Companions: [FEATURES.md](FEATURES.md) (status per feature) ·
 - **Backup/restore**: Profile → Your data → file pickers; restore asks for confirmation
   (settings/history/resume points replaced; sign-in untouched).
 - **Updates**: silent check; chip → dialog with notes + progress → apply after exit → relaunch.
+- **Close**: clicking the window close button asks before exit (Lite mode is offered as an
+  alternative). Linux logout, reboot, and shutdown close the app immediately so the session
+  can finish.
 
 ## Keyboard & media keys
 

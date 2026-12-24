@@ -66,7 +66,8 @@ built via `tools/build-channel.ps1` (Desktop csproj), not the .sln.
   tabs), Profile (account + Integrations + Your data), Lite (`MainWindow.Lite.cs`), dialogs
   (`Dialogs.cs`: confirm/info/prompt, Google setup, link confirm, genre picker, save-to-
   playlist, update), shared factories in `Ui.cs` (shelf virtualization + edge chevrons,
-  `StyleSlider`, queue rows with drag), `SmoothScroll` easing.
+  `StyleSlider`, queue rows with drag), `SmoothScroll` easing. Main-window close asks for
+  confirmation; `SessionClose` lets Linux logout/reboot/shutdown close without that prompt.
 - **UpdateService**: manifest from `update-source.json` beside exe (or `YOMU_UPDATE_MANIFEST`),
   channel must match `channel.txt` (absent = stable), SHA-256 verify, shell applier waits
   for exit → unpacks → relaunches (handles subfolder tarballs).

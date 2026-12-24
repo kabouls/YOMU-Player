@@ -80,7 +80,11 @@ public class DialogWindow : Window
             HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
         };
-        Closing += (_, e) => { if (!AllowClose) e.Cancel = true; };
+        Closing += (_, e) =>
+        {
+            if (AllowClose || SessionClose.AllowsImmediateClose(e)) return;
+            e.Cancel = true;
+        };
     }
 
     public Button? PrimaryButton { get; }

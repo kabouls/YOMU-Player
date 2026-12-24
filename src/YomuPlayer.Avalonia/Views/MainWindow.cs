@@ -550,6 +550,15 @@ public sealed partial class MainWindow : Window
     private async void MainWindow_Closing(object? sender, WindowClosingEventArgs args)
     {
         if (_allowClose) return;
+
+        // Logout/reboot/shutdown must close immediately. The exit confirmation is only for
+        // the user clicking the window close button.
+        if (SessionClose.AllowsImmediateClose(args))
+        {
+            _allowClose = true;
+            return;
+        }
+
         args.Cancel = true;
         Activate();
 

@@ -4,6 +4,14 @@
 yet in public stable releases. User-facing in-app changelog: `changelog.json` (bundled by
 `tools/build-channel.ps1`). Last audited: 2026-12-16.*
 
+## 2026-12-24 — Linux logout/shutdown no longer blocked by the exit prompt
+
+- Avalonia cancelled every main-window close so the "Exit YOMU Player?" dialog could run.
+  On Linux that cancel is treated as a refused session-manager close, so logout, reboot,
+  and shutdown stopped while the app was open. Session/app shutdown now closes immediately
+  (including busy dialogs); clicking the window close button still asks first.
+  `SessionClose.cs`, `MainWindow.cs`, `Dialogs.cs`, `App.axaml.cs`.
+
 ## 2026-12-19 — Hide empty primary button in info dialogs
 
 - `DialogWindow` no longer adds an empty accent primary button when `primaryText` is empty

@@ -9,6 +9,8 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            desktop.ShutdownRequested += (_, _) => SessionClose.MarkEnding();
+
             var window = new MainWindow();
             desktop.MainWindow = window;
 

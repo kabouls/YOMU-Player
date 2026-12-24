@@ -74,6 +74,7 @@ B = both. Marketing claims may only use "Implemented & verified" rows.*
 | Fluent-blue sliders | L | **Removed** 2026-12-16 (now app-accent via `Ui.StyleSlider`) | `Ui.cs:StyleSlider` |
 | Single-instance per channel + deep links (`yomu://`, watch URLs, clipboard paste) | B | Implemented & verified | `SingleInstance.cs` (both), `LinkParser.cs` |
 | Dialogs: confirm/info/prompt, Google setup, link confirm, genre picker, save-to-playlist, update | B | Implemented & verified | Avalonia `Dialogs.cs`; Desktop `*Dialog.xaml` |
+| Linux close confirmation on window close; logout/reboot/shutdown closes immediately without prompting | L | Implemented & verified (XSMP mock shutdown closed the window with no exit prompt; real KDE logout/reboot not re-run) | `MainWindow.cs:MainWindow_Closing`, `SessionClose.cs`, `App.axaml.cs` |
 | Memory trimmer (malloc_trim / EmptyWorkingSet-style) | B | Implemented & verified | `MemoryTrimmer.cs` (both) |
 
 ## Integrations
