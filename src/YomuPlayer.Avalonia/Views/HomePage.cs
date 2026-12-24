@@ -9,8 +9,9 @@ namespace YomuPlayer.Avalonia;
 
 /// <summary>
 /// Home shows only account/session/liked-based recommendations: YouTube Music's own
-/// personalized home (needs the cookie from Profile > Integrations), a liked-artist
-/// "For You" shelf, and a from-this-session shelf. No regional/generic shelves.
+/// personalized home (needs the cookie from Profile > Integrations), a mixed
+/// "Recommended for you" shelf, a liked-artist "For You" shelf, and a from-this-session
+/// shelf. No regional/generic shelves.
 /// </summary>
 public sealed class HomePage : UserControl
 {
@@ -50,7 +51,7 @@ public sealed class HomePage : UserControl
         header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var headerTexts = new StackPanel { Spacing = 2 };
         headerTexts.Children.Add(Ui.Heading("For You"));
-        headerTexts.Children.Add(Ui.Secondary("Built from your Liked Music"));
+        headerTexts.Children.Add(Ui.Secondary("Built from your Liked Music and recent listening"));
         header.Children.Add(headerTexts);
 
         var headerButtons = new WrapPanel
@@ -258,6 +259,7 @@ public sealed class HomePage : UserControl
                 try
                 {
                     var signedIn = AppServices.Auth.IsSignedIn;
+                    var mixedTask = signedIn ? AppServices.GetMixedForYouShelfAsync(_shuffle) : null;
                     var genreTask = signedIn ? AppServices.GetGenreRecommendationShelfAsync() : null;
                     var shelves = signedIn
                         ? await AppServices.GetForYouShelvesAsync(_shuffle)
@@ -265,6 +267,15 @@ public sealed class HomePage : UserControl
                     var session = SessionTracks();
                     var played = session.Select(t => t.VideoId).ToHashSet(StringComparer.Ordinal);
                     _forYouShelvesHost.Children.Clear();
+
+                    if (mixedTask is not null && await mixedTask is { } mixed)
+                    {
+                        var items = mixed.Items
+                            .Where(i => !played.Contains(i.Track?.VideoId ?? i.VideoId ?? ""))
+                            .ToList();
+                        if (items.Count > 0)
+                            _forYouShelvesHost.Children.Add(Ui.ShelfView(mixed with { Items = items }));
+                    }
 
                     foreach (var shelf in shelves.Take(1))
                     {

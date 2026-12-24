@@ -25,6 +25,8 @@ public static class AppServices
     private static readonly Dictionary<bool, (DateTime At, IReadOnlyList<Shelf> Shelves)> ForYouCache = new();
     private static readonly object GenreShelfGate = new();
     private static (DateTime At, string Key, Shelf? Shelf) _genreShelfCache;
+    private static readonly object MixedShelfGate = new();
+    private static (DateTime At, string Key, Shelf? Shelf) _mixedShelfCache;
     private static readonly TimeSpan ForYouTtl = TimeSpan.FromMinutes(15);
 
     private sealed record ForYouDiskCache(DateTimeOffset At, List<Shelf> Shelves, int Cursor);
@@ -739,6 +741,7 @@ public static class AppServices
     {
         lock (ForYouCache) ForYouCache.Clear();
         lock (GenreShelfGate) _genreShelfCache = default;
+        lock (MixedShelfGate) _mixedShelfCache = default;
         foreach (var shuffle in new[] { false, true })
         {
             try { File.Delete(ForYouDiskPath(shuffle)); }
@@ -953,6 +956,165 @@ public static class AppServices
             counts[artist] = count + 1;
             result.Add(track);
             if (result.Count >= max) break;
+        }
+        return result;
+    }
+
+    // Mixed Home shelf: seed YouTube Music radio from the artists the user actually likes
+    // and has been playing, then interleave those radios so the row is a taste blend rather
+    // than one "Because you liked X" artist. Tracks have no genre tags, so recent listens
+    // and an optional Home genre pick are the available style signals.
+    public static async Task<Shelf?> GetMixedForYouShelfAsync(bool shuffle)
+    {
+        if (!Auth.IsSignedIn) return null;
+
+        var history = PlaybackHistory.Items.Take(40).Select(PlaybackHistory.ToTrack)
+            .Where(t => !IsDisliked(t.VideoId) && !NotInterested.IsBlocked(t.VideoId))
+            .ToList();
+        var session = Player.SessionHistory.ToList();
+        if (Player.Queue.Current is { } current) session.Add(current);
+        session = session
+            .Where(t => !IsDisliked(t.VideoId) && !NotInterested.IsBlocked(t.VideoId))
+            .ToList();
+
+        IReadOnlyList<Track> liked;
+        try
+        {
+            liked = (await GetLikedSampleAsync(50))
+                .Where(t => !IsDisliked(t.VideoId) && !NotInterested.IsBlocked(t.VideoId))
+                .ToList();
+        }
+        catch
+        {
+            liked = Array.Empty<Track>();
+        }
+
+        var key = string.Join("|",
+            shuffle ? "shuffle" : "default",
+            AppSettings.Current.GenreBrowseId ?? "",
+            string.Join(",", history.Take(8).Select(t => t.VideoId)),
+            string.Join(",", liked.Take(8).Select(t => t.VideoId)));
+        lock (MixedShelfGate)
+        {
+            if (_mixedShelfCache.Shelf is { } cached &&
+                _mixedShelfCache.Key == key &&
+                DateTime.UtcNow - _mixedShelfCache.At < ForYouTtl)
+            {
+                var fresh = FilterShelfTracks(cached);
+                if (fresh.Items.Count > 0) return fresh;
+            }
+        }
+
+        var seeds = PickMixedSeeds(liked, history, session, shuffle);
+        if (seeds.Count == 0) return null;
+
+        var radios = await Task.WhenAll(seeds.Select(seed => Safe(() => Yt.GetRadioAsync(seed.VideoId))));
+        var mixed = MixRadioResults(radios, seeds.Select(s => s.VideoId), max: 16, perArtist: 2, shuffle);
+
+        if (!string.IsNullOrWhiteSpace(AppSettings.Current.GenreBrowseId) && mixed.Count < 16)
+        {
+            try
+            {
+                if (await GetGenreRecommendationShelfAsync() is { } genre)
+                {
+                    var seen = mixed.Select(t => t.VideoId).ToHashSet(StringComparer.Ordinal);
+                    foreach (var item in genre.Items)
+                    {
+                        if (item.Track is not { } track) continue;
+                        if (!seen.Add(track.VideoId)) continue;
+                        if (IsDisliked(track.VideoId) || NotInterested.IsBlocked(track.VideoId)) continue;
+                        mixed.Add(track);
+                        if (mixed.Count >= 16) break;
+                    }
+                }
+            }
+            catch
+            {
+                // Genre fill is optional; the radio mix is enough on its own.
+            }
+        }
+
+        if (mixed.Count == 0) return null;
+        var shelf = new Shelf("Recommended for you", ShelfStyle.Cards, mixed.Select(ToMedia).ToList());
+        lock (MixedShelfGate) _mixedShelfCache = (DateTime.UtcNow, key, shelf);
+        return shelf;
+    }
+
+    private static Shelf FilterShelfTracks(Shelf shelf) => shelf with
+    {
+        Items = shelf.Items.Where(i =>
+            !IsDisliked(i.Track?.VideoId ?? i.VideoId ?? "") &&
+            !NotInterested.IsBlocked(i.Track?.VideoId ?? i.VideoId)).ToList()
+    };
+
+    private static List<Track> PickMixedSeeds(
+        IReadOnlyList<Track> liked, IReadOnlyList<Track> history, IReadOnlyList<Track> session, bool shuffle)
+    {
+        var scores = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        void AddScore(Track track, int score)
+        {
+            var artist = DisplayArtist(track.Artists.FirstOrDefault()?.Name ?? "");
+            if (artist.Length == 0 || artist == "Unknown artist") return;
+            scores.TryGetValue(artist, out var current);
+            scores[artist] = current + score;
+        }
+
+        for (var i = 0; i < history.Count; i++)
+            AddScore(history[i], Math.Max(2, 14 - i / 3));
+        foreach (var track in liked)
+            AddScore(track, 3);
+        foreach (var track in session)
+            AddScore(track, 6);
+
+        var ranked = scores.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).ToList();
+        if (shuffle) ranked = ranked.Take(8).OrderBy(_ => Random.Shared.Next()).Concat(ranked.Skip(8)).ToList();
+
+        var seeds = new List<Track>();
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var artist in ranked)
+        {
+            var seed = history.FirstOrDefault(t => NormalizeArtist(t.Artists.FirstOrDefault()?.Name) == artist.ToLowerInvariant())
+                       ?? session.FirstOrDefault(t => NormalizeArtist(t.Artists.FirstOrDefault()?.Name) == artist.ToLowerInvariant())
+                       ?? liked.FirstOrDefault(t => NormalizeArtist(t.Artists.FirstOrDefault()?.Name) == artist.ToLowerInvariant());
+            if (seed is null || !used.Add(seed.VideoId)) continue;
+            seeds.Add(seed);
+            if (seeds.Count >= 4) break;
+        }
+        return seeds;
+    }
+
+    private static List<Track> MixRadioResults(
+        IReadOnlyList<Track>[] radios, IEnumerable<string> seedIds, int max, int perArtist, bool shuffle)
+    {
+        var queues = radios
+            .Select(radio => (shuffle ? radio.OrderBy(_ => Random.Shared.Next()) : radio.AsEnumerable())
+                .Where(t => !IsDisliked(t.VideoId) && !NotInterested.IsBlocked(t.VideoId))
+                .ToList())
+            .ToList();
+        var indexes = new int[queues.Count];
+        var seen = seedIds.ToHashSet(StringComparer.Ordinal);
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<Track>();
+
+        while (result.Count < max)
+        {
+            var progressed = false;
+            for (var i = 0; i < queues.Count && result.Count < max; i++)
+            {
+                while (indexes[i] < queues[i].Count)
+                {
+                    var track = queues[i][indexes[i]++];
+                    if (!seen.Add(track.VideoId)) continue;
+                    var artist = DisplayArtist(track.Artists.FirstOrDefault()?.Name ?? "");
+                    counts.TryGetValue(artist, out var count);
+                    if (count >= perArtist) continue;
+                    counts[artist] = count + 1;
+                    result.Add(track);
+                    progressed = true;
+                    break;
+                }
+            }
+            if (!progressed) break;
         }
         return result;
     }

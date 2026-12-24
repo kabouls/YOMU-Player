@@ -51,7 +51,8 @@ built via `tools/build-channel.ps1` (Desktop csproj), not the .sln.
   `Yt` (InnerTube), `Data` (Data API), `Player`, `Auth`. Owns caches (pages 5 min, liked
   sample 15 min, LM membership 5 min, ForYou disk+memory keyed by seed cursor), dislike sync,
   radio mixing (`MixRadio`: shuffle + push session-recents back), For You picking
-  (`PickForYou`: dedupe, ≤2/artist), LRCLIB synced-lyrics fetch with YTM fallback.
+  (`PickForYou`: dedupe, ≤2/artist), mixed Home recommendations
+  (`GetMixedForYouShelfAsync`: liked + history + session seeds), LRCLIB synced-lyrics fetch with YTM fallback.
 - **Platform** (`Platform/`): `DbusWire` (hand-rolled D-Bus: AUTH EXTERNAL, framing,
   libdbus-exact marshaling — header structs 8-aligned; array length excludes post-length
   alignment padding; header SIGNATURE is type `g`), `MprisService`, `GlobalShortcutsService`

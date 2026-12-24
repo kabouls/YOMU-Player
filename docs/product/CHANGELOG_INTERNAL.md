@@ -4,6 +4,14 @@
 yet in public stable releases. User-facing in-app changelog: `changelog.json` (bundled by
 `tools/build-channel.ps1`). Last audited: 2026-12-16.*
 
+## 2026-12-24 — Signed-in Home mixed recommendation shelf
+
+- Signed-in Home now starts with a "Recommended for you" shelf. It scores artists from
+  Liked Music, local play history, and the current session, seeds YouTube Music radio from
+  the top artists, and interleaves those radios (≤2 tracks per artist). A manually picked
+  Home genre can fill remaining slots. Tracks have no genre metadata, so listening history
+  is the style signal. `GetMixedForYouShelfAsync` on both frontends.
+
 ## 2026-12-24 — Linux logout/shutdown no longer blocked by the exit prompt
 
 - Avalonia cancelled every main-window close so the "Exit YOMU Player?" dialog could run.

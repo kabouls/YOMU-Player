@@ -33,6 +33,7 @@ B = both. Marketing claims may only use "Implemented & verified" rows.*
 |---|---|---|---|
 | Search (all types) + suggestions | B | Implemented & verified | `InnerTubeClient.cs`, `YtmParser.cs` |
 | YTM Home shelves (`FEmusic_home`) | W: shown without cookie gate; L: shown only with cookie | Implemented, not fully verified live (personalization needs user's cookie) | W/L `HomePage.LoadMoreShelvesAsync`, `InnerTubeClient.PostAsync` |
+| "Recommended for you" mixed shelf at the top of signed-in Home (likes + recent listening + session seeds, radio mix, ≤2/artist) | B | Implemented & verified (Linux Home screenshot showed the mixed shelf above "Because you liked X"; Windows not runtime-tested here) | `AppServices.GetMixedForYouShelfAsync`, Home `LoadForYouAsync` |
 | "Because you liked X" shelf (liked-artist frequency, seed rotation, ≤2/artist cap) | B | Implemented & verified (logic read + payloads observed) | `AppServices.GetForYouShelvesAsync/PickForYou` |
 | "From your session" shelf | B | Implemented & verified | `HomePage.SessionHistoryShelf` |
 | Genre/mood shelf on Home + manual Genres picker | B | Implemented, not fully verified | `Desktop/HomePage.xaml.cs`, `Avalonia/HomePage.cs:GenresAsync`, `AppServices.GetGenreRecommendationShelfAsync` |

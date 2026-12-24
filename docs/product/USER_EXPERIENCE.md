@@ -20,7 +20,7 @@ Companions: [FEATURES.md](FEATURES.md) (status per feature) ·
 
 | Page | Purpose | Key interactions |
 |---|---|---|
-| **Home** | Linux: account shelves (cookie-connected), "Because you liked X", "From your session", optional manual genre shelf, Liked Music preview (signed-in). Windows: YTM browse shelves, For You/session shelves, and a genre recommendation shelf. | Shelf edge chevrons (Linux); Genres picker, For You shuffle toggle + Refresh; empty-state hint when nothing connected/played |
+| **Home** | Linux: account shelves (cookie-connected), "Recommended for you" mix, "Because you liked X", "From your session", optional manual genre shelf, Liked Music preview (signed-in). Windows: YTM browse shelves, the same signed-in For You/session/genre shelves, with "Recommended for you" first. | Shelf edge chevrons (Linux); Genres picker, For You shuffle toggle + Refresh; empty-state hint when nothing connected/played |
 | **Library** | Liked Music, playlists, subscriptions, recently played (local) | CRUD playlists via dialogs; clear history |
 | **Search** | YTM search + live suggestions | Type filters; Enter opens results; pasted links route by `LinkParser` |
 | **Collection** | Album/playlist detail | Fixed header + virtualized tracks, Load more, play/shuffle-from-row |
