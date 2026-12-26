@@ -151,9 +151,11 @@ public sealed class StreamResolver : IStreamResolver
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
-            CreateNoWindow = true
+            CreateNoWindow = true,
+            WorkingDirectory = AppContext.BaseDirectory
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
+        SanitizeWindowsPath(psi);
 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start yt-dlp");
         try { p.PriorityClass = ProcessPriorityClass.Idle; } catch { /* process may have exited */ }
@@ -166,6 +168,36 @@ public sealed class StreamResolver : IStreamResolver
         if (p.ExitCode != 0)
             throw new InvalidOperationException($"yt-dlp exited {p.ExitCode}: {err}");
         return await stdout;
+    }
+
+    // Newer yt-dlp builds probe PATH for Node/Deno by running os.path.realpath on each entry. On Windows,
+    // a directory junction in the user's PATH can make Python fail with WinError 448 ("untrusted mount point")
+    // before it resolves the video, which made playback silently skip through the queue. Hand yt-dlp only
+    // plain, existing directories; keep real Node/FFmpeg installs so its runtime detection still works.
+    private static void SanitizeWindowsPath(ProcessStartInfo psi)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var raw = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrWhiteSpace(raw)) return;
+
+        var kept = new List<string>();
+        foreach (var entry in raw.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var dir = entry.Trim().Trim('"');
+            if (dir.Length == 0) continue;
+            try
+            {
+                if (!Directory.Exists(dir)) continue;
+                if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) continue;
+                kept.Add(entry);
+            }
+            catch
+            {
+                // Skip entries that cannot be inspected.
+            }
+        }
+        if (kept.Count > 0)
+            psi.Environment["PATH"] = string.Join(';', kept);
     }
 
     // Preference: the faster-starting "onedir" build installed by tools\install-fast-ytdlp.ps1, then a copy next to
