@@ -111,6 +111,11 @@ public static class AppServices
             QueueTitleProvider = track => Yt.TryGetCachedExtras(track.VideoId)?.QueueTitle
         };
         Player.TrackChanged += track => { if (track is not null) PlaybackHistory.Record(track); };
+        Player.ErrorOccurred += message =>
+        {
+            Log.Write("playback error: " + message);
+            ReportError(message);
+        };
 
         LocalDevice = new LocalPlaybackEndpoint(Player, Environment.MachineName);
         DeviceList.Clear();
