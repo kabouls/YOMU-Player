@@ -24,6 +24,8 @@ public sealed class GlobalShortcuts : IDisposable
     private const int WM_SYSKEYDOWN = 0x0104;
     private const int WM_XBUTTONDOWN = 0x020B;
     private const int WM_MBUTTONDOWN = 0x0207;
+    private const int WM_QUIT = 0x0012;
+    private const uint PM_NOREMOVE = 0x0000;
     private const uint VK_CONTROL = 0x11;
     private const uint VK_MENU = 0x12;
     private const uint VK_SPACE = 0x20;
@@ -39,26 +41,85 @@ public sealed class GlobalShortcuts : IDisposable
 
     private readonly Func<bool> _hasTrack;
     private readonly Action<PlaybackShortcut> _dispatch;
-    private readonly LowLevelKeyboardProc _keyboardProc;
-    private readonly LowLevelMouseProc _mouseProc;
-    private readonly IntPtr _keyboardHook;
-    private readonly IntPtr _mouseHook;
+    private readonly Thread _thread;
+    private readonly ManualResetEventSlim _ready = new(false);
+    private LowLevelKeyboardProc? _keyboardProc;
+    private LowLevelMouseProc? _mouseProc;
+    private IntPtr _keyboardHook;
+    private IntPtr _mouseHook;
+    private uint _threadId;
+    private volatile bool _disposed;
 
     public GlobalShortcuts(Func<bool> hasTrack, Action<PlaybackShortcut> dispatch)
     {
         _hasTrack = hasTrack;
         _dispatch = dispatch;
-        _keyboardProc = KeyboardProc;
-        _mouseProc = MouseProc;
 
-        var module = GetModuleHandle(null);
-        _keyboardHook = SetWindowsHookExKeyboard(WH_KEYBOARD_LL, _keyboardProc, module, 0);
-        _mouseHook = SetWindowsHookExMouse(WH_MOUSE_LL, _mouseProc, module, 0);
+        // Low-level input hooks are delivered to the thread that installed them. Keep them off the UI
+        // thread; otherwise a busy frame (startup, page navigation, image decoding) stalls the mouse
+        // cursor or keyboard for every application on the desktop.
+        _thread = new Thread(HookThread)
+        {
+            IsBackground = true,
+            Name = "YOMU input hooks"
+        };
+        _thread.Start();
+        _ready.Wait(TimeSpan.FromSeconds(2));
+    }
 
-        if (_keyboardHook == IntPtr.Zero)
-            Log.Write($"global keyboard hook failed: {Marshal.GetLastWin32Error()}");
-        if (_mouseHook == IntPtr.Zero)
-            Log.Write($"global mouse hook failed: {Marshal.GetLastWin32Error()}");
+    private void HookThread()
+    {
+        try
+        {
+            // Force this thread's message queue to exist before installing hooks and before Dispose can post WM_QUIT.
+            PeekMessage(out _, IntPtr.Zero, 0, 0, PM_NOREMOVE);
+            _threadId = GetCurrentThreadId();
+            _keyboardProc = KeyboardProc;
+            _mouseProc = MouseProc;
+
+            var module = GetModuleHandle(null);
+            _keyboardHook = SetWindowsHookExKeyboard(WH_KEYBOARD_LL, _keyboardProc, module, 0);
+            _mouseHook = SetWindowsHookExMouse(WH_MOUSE_LL, _mouseProc, module, 0);
+
+            if (_keyboardHook == IntPtr.Zero)
+                Log.Write($"global keyboard hook failed: {Marshal.GetLastWin32Error()}");
+            if (_mouseHook == IntPtr.Zero)
+                Log.Write($"global mouse hook failed: {Marshal.GetLastWin32Error()}");
+        }
+        catch (Exception e)
+        {
+            Log.Write("global hooks init: " + e.Message);
+        }
+        finally
+        {
+            _ready.Set();
+        }
+
+        try
+        {
+            while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+            {
+                TranslateMessage(ref msg);
+                DispatchMessage(ref msg);
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Write("global hooks loop: " + e.Message);
+        }
+        finally
+        {
+            if (_keyboardHook != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_keyboardHook);
+                _keyboardHook = IntPtr.Zero;
+            }
+            if (_mouseHook != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_mouseHook);
+                _mouseHook = IntPtr.Zero;
+            }
+        }
     }
 
     private IntPtr KeyboardProc(int nCode, IntPtr wParam, IntPtr lParam)
@@ -116,29 +177,34 @@ public sealed class GlobalShortcuts : IDisposable
 
     private IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        try
+        if (nCode >= 0)
         {
-            var message = wParam.ToInt32();
-            if (nCode >= 0 && IsOwnWindowActive() && IsDown(VK_CONTROL) && _hasTrack())
+            try
             {
-                if (message == WM_XBUTTONDOWN)
+                var message = wParam.ToInt32();
+                // WH_MOUSE_LL also receives WM_MOUSEMOVE at the mouse polling rate. Leave every non-button
+                // message untouched without touching Win32 or app state so cursor input stays cheap.
+                if (message == WM_XBUTTONDOWN || message == WM_MBUTTONDOWN)
                 {
-                    var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
-                    var button = (int)((info.mouseData >> 16) & 0xFFFF);
-                    _dispatch(button == 1 ? PlaybackShortcut.Previous : PlaybackShortcut.Next);
-                    return new IntPtr(1);
-                }
+                    if (IsOwnWindowActive() && IsDown(VK_CONTROL) && _hasTrack())
+                    {
+                        if (message == WM_XBUTTONDOWN)
+                        {
+                            var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                            var button = (int)((info.mouseData >> 16) & 0xFFFF);
+                            _dispatch(button == 1 ? PlaybackShortcut.Previous : PlaybackShortcut.Next);
+                            return new IntPtr(1);
+                        }
 
-                if (message == WM_MBUTTONDOWN)
-                {
-                    _dispatch(PlaybackShortcut.PlayPause);
-                    return new IntPtr(1);
+                        _dispatch(PlaybackShortcut.PlayPause);
+                        return new IntPtr(1);
+                    }
                 }
             }
-        }
-        catch (Exception e)
-        {
-            Log.Write("global mouse hook: " + e.Message);
+            catch (Exception e)
+            {
+                Log.Write("global mouse hook: " + e.Message);
+            }
         }
         return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
     }
@@ -155,8 +221,12 @@ public sealed class GlobalShortcuts : IDisposable
 
     public void Dispose()
     {
-        if (_keyboardHook != IntPtr.Zero) UnhookWindowsHookEx(_keyboardHook);
-        if (_mouseHook != IntPtr.Zero) UnhookWindowsHookEx(_mouseHook);
+        if (_disposed) return;
+        _disposed = true;
+        if (_threadId != 0)
+            PostThreadMessage(_threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        if (_thread.IsAlive && Thread.CurrentThread != _thread)
+            _thread.Join(TimeSpan.FromSeconds(1));
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -180,6 +250,17 @@ public sealed class GlobalShortcuts : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct MSG
+    {
+        public IntPtr hwnd;
+        public uint message;
+        public UIntPtr wParam;
+        public IntPtr lParam;
+        public uint time;
+        public POINT pt;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct POINT
     {
         public int x;
@@ -200,6 +281,24 @@ public sealed class GlobalShortcuts : IDisposable
 
     [DllImport("user32.dll")]
     private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetMessage(out MSG msg, IntPtr hWnd, uint filterMin, uint filterMax);
+
+    [DllImport("user32.dll")]
+    private static extern bool TranslateMessage(ref MSG msg);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr DispatchMessage(ref MSG msg);
+
+    [DllImport("user32.dll")]
+    private static extern bool PeekMessage(out MSG msg, IntPtr hWnd, uint filterMin, uint filterMax, uint removeMsg);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr GetModuleHandle(string? moduleName);
