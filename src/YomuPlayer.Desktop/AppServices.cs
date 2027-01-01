@@ -373,6 +373,8 @@ public static class AppServices
         {
             var rating = await Data.GetVideoRatingAsync(await LibraryTokenAsync(), track.VideoId, ct);
             RatingCache[track.VideoId] = (rating, DateTime.UtcNow);
+            if (rating == TrackRating.Dislike)
+                ApplyServerDislike(track.VideoId);
             return rating;
         }
         catch (OperationCanceledException)
@@ -383,6 +385,36 @@ public static class AppServices
         {
             return TrackRating.None;
         }
+    }
+
+    // A thumbs-down may exist on YouTube Music from another client and therefore is not in the local
+    // disliked file yet. Learn it when the rating is first seen, so radio and recommendations stop
+    // offering the song, and skip it immediately if it is the track that just started.
+    private static void ApplyServerDislike(string videoId)
+    {
+        bool added;
+        lock (DislikedGate)
+        {
+            added = Disliked.Add(videoId);
+            if (added) SaveDislikedLocked();
+        }
+        if (!added) return;
+
+        InvalidateAfterDislikeChange();
+        RatingChanged?.Invoke(videoId, TrackRating.Dislike);
+        LikedMusicChanged?.Invoke();
+        if (Player.Queue.Current?.VideoId == videoId)
+            _ = SkipDislikedSafeAsync(videoId);
+    }
+
+    private static void InvalidateAfterDislikeChange()
+    {
+        ClearLikedCache();
+        ClearForYouCache();
+        lock (CollectionCache) CollectionCache.Clear();
+        lock (CollectionPageCache) CollectionPageCache.Clear();
+        lock (PageCache) PageCache.Clear();
+        Player.Queue.RemoveUpcomingWhere(t => IsDisliked(t.VideoId));
     }
 
     public static async Task SetTrackRatingAsync(
@@ -401,12 +433,7 @@ public static class AppServices
             SaveDislikedLocked();
         }
 
-        ClearLikedCache();
-        ClearForYouCache();
-        lock (CollectionCache) CollectionCache.Clear();
-        lock (CollectionPageCache) CollectionPageCache.Clear();
-        lock (PageCache) PageCache.Clear();
-        Player.Queue.RemoveUpcomingWhere(t => IsDisliked(t.VideoId));
+        InvalidateAfterDislikeChange();
         RatingChanged?.Invoke(track.VideoId, rating);
         LikedMusicChanged?.Invoke();
 
