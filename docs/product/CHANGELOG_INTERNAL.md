@@ -2,9 +2,19 @@
 
 *Owner: Technical Product Owner (Ember). Internal/dev-facing history, including changes not
 yet in public stable releases. User-facing in-app changelog: `changelog.json` (bundled by
-`tools/build-channel.ps1`). Last audited: 2026-12-16.*
+`tools/build-channel.ps1`). Last audited: 2027-01-02.*
 
-## 2026-12-16 — Lite mode dimension correction
+## 2027-01-02 - Stable 1.3.2 Windows fixes
+
+- Sanitized the Windows `PATH` handed to `yt-dlp` so directory junctions (for example
+  Codex/Node junctions under `%LOCALAPPDATA%`) cannot make Python fail with `WinError 448`
+  and cause tracks to skip. Wired `Player.ErrorOccurred` to `log.txt` and the error banner.
+- Moved the global low-level keyboard/mouse hooks to a dedicated message-pump thread and
+  ignored non-button mouse messages, eliminating cursor lag while the UI thread is busy.
+- `GetTrackRatingAsync` now learns server-side thumbs-down ratings into the local per-account
+  dislike filter, removes them from upcoming queues, and skips them if they are current.
+
+## 2026-12-16 - Lite mode dimension correction
 
 - Corrected the documented Lite window size from 420×228 to 420×360 logical pixels on both
   Windows and Linux, matching `MainWindow.xaml.cs` and `MainWindow.Lite.cs`.
